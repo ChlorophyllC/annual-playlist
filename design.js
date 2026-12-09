@@ -5,9 +5,10 @@
   let state = {theme: 'gallery', chartType: 'songs', ratio: 'portrait', coverMode: 'square', title: 'SOTY 2026', signature: 'MY YEAR IN MUSIC', labels: true, editorialPalette: 'acid', editorialBg: '#ddf23b', editorialAccent: '#da2578', art: 'covers', ratingEnabled: false, ratingMode: 'stars', ratingLevels: '💣, C, B, A, A+', ratings: {}, filters: []};
   try { Object.assign(state, JSON.parse(localStorage.getItem(key)) || {}); } catch (_) {}
   if (!Array.isArray(state.filters)) state.filters = [];
-  if (state.theme === 'spring' || state.theme === 'summer' || state.theme === 'autumn' || state.theme === 'winter') { state.season = state.theme; state.theme = 'seasonal'; }
+  const seasons = window.PLAYLIST_SEASONS || ['spring', 'summer', 'autumn', 'winter'];
+  if (seasons.includes(state.theme)) { state.season = state.theme; state.theme = 'seasonal'; }
   if (!themes.some(t => t.id === state.theme)) state.theme = themes[0].id;
-  if (!['spring', 'summer', 'autumn', 'winter'].includes(state.season)) state.season = 'spring';
+  if (!seasons.includes(state.season)) state.season = seasons[0];
   if (!formats[state.ratio]) state.ratio = 'portrait';
   if (!['square', 'fill'].includes(state.coverMode)) state.coverMode = 'square';
   if (!['songs', 'albums'].includes(state.chartType)) state.chartType = 'songs';
@@ -18,6 +19,8 @@
   let data = null, sample = null, page = 0, imported = false;
   const $ = id => document.getElementById(id);
   const text = (tag, className, content) => { const node = document.createElement(tag); node.className = className; node.textContent = content; return node; };
+  // Theme material as a decorative, synchronously decoded image node.
+  const artImage = (className, src) => { const image = new Image(); image.className = `theme-art ${className}`; image.alt = ''; image.decoding = 'sync'; image.draggable = false; image.src = src; return image; };
   function save() { try { localStorage.setItem(key, JSON.stringify(state)); } catch (_) { document.getElementById('project-status').textContent = '本地保存失败，请下载工程文件备份'; } }
   function editKey() { return String(data.playlist.id) + (state.chartType === 'albums' ? ':albums' : ''); }
   function edits() {
@@ -125,7 +128,7 @@
   }
   function render() {
     if (!data) return;
-    const selectedTheme = state.theme === 'seasonal' ? (state.season || 'spring') : state.theme;
+    const selectedTheme = state.theme === 'seasonal' ? (state.season || seasons[0]) : state.theme;
     const albumMode = state.chartType === 'albums';
     const chart = chartData();
     const items = applyChartOrder(chart.items, state.orders[editKey()] || [], state.chartType);
@@ -140,7 +143,9 @@
     $('album-summary').textContent = `从 ${data.items.length} 首歌曲提取 ${items.length} 张专辑，按首次出现排序。${chart.unresolved.length ? `${chart.unresolved.length} 首缺少专辑信息，未纳入专辑榜；可在下方导入列表查看。` : ''}${items.some(item => item.artistSource === 'tracks') ? '部分音乐人来自已导入歌曲，可能不是完整专辑署名，可点击修改。' : ''}`;
     $('poster-title').value = edits().title ?? defaultTitle();
     $('poster-signature').value = edits().signature ?? 'MY YEAR IN MUSIC';
-    const theme = selectedTheme === 'spring' ? {id:'spring', name:'春日新芽', kicker:'SOUNDS IN BLOOM'} : selectedTheme === 'summer' ? {id:'summer', name:'盛夏唱片', kicker:'A BRIGHTER SIDE OF THE YEAR'} : selectedTheme === 'autumn' ? {id:'autumn', name:'秋日唱片', kicker:'THE SEASON OF SLOW LISTENING'} : selectedTheme === 'winter' ? {id:'winter', name:'冬夜蓝调', kicker:'A QUIET ARCHIVE OF SOUND'} : (window.THEMES && window.THEMES[selectedTheme]) ? {...themes.find(t => t.id === selectedTheme), kicker: window.THEMES[selectedTheme].kicker} : themes.find(t => t.id === selectedTheme) || themes[0];
+    const config = window.THEMES?.[selectedTheme];
+    const theme = config ? {...themes.find(t => t.id === selectedTheme), id: selectedTheme, name: config.name, kicker: config.kicker} : themes.find(t => t.id === selectedTheme) || themes[0];
+    const artwork = config?.artwork && state.art !== 'text' ? config.artwork : null;
     const format = state.art === 'text' ? {columns: state.ratio === 'wide' ? 3 : 2, rows: 12} : formats[state.ratio], count = format.columns * format.rows;
     const pages = Math.max(1, Math.ceil(items.length / count));
     page = Math.max(0, Math.min(page, pages - 1));
@@ -156,15 +161,7 @@
     // Keep seasonal artwork as regular image nodes. CSS background images are
     // rendered in the live preview but are not embedded reliably by SnapDOM
     // in Safari, mobile browsers, and Edge exports.
-    if (theme.id === 'spring') {
-      const background = new Image();
-      background.className = 'spring-poster-background';
-      background.alt = '';
-      background.decoding = 'sync';
-      background.src = 'materials/spring-bg.png';
-      background.draggable = false;
-      poster.append(background);
-    }
+    if (config?.artwork?.background) poster.append(artImage('theme-art-background', config.artwork.background));
     $('editorial-colors').hidden = selectedTheme !== 'editorial';
     renderCustomControls();
     poster.style.setProperty('--columns', format.columns);
@@ -182,22 +179,10 @@
     items.slice(page * count, (page + 1) * count).forEach((item, index) => {
       const rank = page * count + index + 1;
       const card = text('figure', 'poster-item', '');
-      if (theme.id === 'spring') {
-        card.style.setProperty('--spring-tilt', '0deg');
-        card.style.setProperty('--spring-frame', `url("materials/frame-${[3, 7, 9][(rank - 1) % 3]}.png")`);
-      }
       const slot = text('div', 'poster-cover-slot', '');
       const frame = text('div', 'poster-cover', '');
       frame.append(text('span', 'cover-placeholder', '♪'));
-      if (theme.id === 'spring' && state.art !== 'text') {
-        const frameImage = new Image();
-        frameImage.className = 'spring-card-frame';
-        frameImage.alt = '';
-        frameImage.decoding = 'sync';
-        frameImage.src = `materials/frame-${[3, 7, 9][(rank - 1) % 3]}.png`;
-        frameImage.draggable = false;
-        frame.append(frameImage);
-      }
+      if (artwork?.frame) frame.append(artImage('theme-art-frame', artwork.frame(rank)));
       const url = item.album?.cover;
       if (state.art !== 'text' && url && (/^https?:\/\//.test(url) || /^data:image\//.test(url))) {
         const image = new Image(); image.alt = item.album?.name || item.name || '专辑封面'; image.referrerPolicy = 'no-referrer';
@@ -205,18 +190,13 @@
       }
       const itemKey = albumMode ? `album:${item.id}` : `item:${item.id}:${item.position ?? rank}`;
       const rankNode = editable('span', 'poster-rank', String(rank).padStart(2, '0'), `${itemKey}:rank`, '排名文案');
-      if (theme.id === 'spring' && state.art !== 'text') {
-        const flower = new Image();
-        flower.className = 'spring-card-flower';
-        flower.alt = '';
-        flower.src = `materials/flower-${((rank - 1) % 15) + 1}.png`;
-        flower.draggable = false;
-        frame.append(flower);
-      }
-      if (theme.id !== 'spring' && state.art !== 'text') frame.append(rankNode);
+      if (artwork?.ornament) frame.append(artImage('theme-art-ornament', artwork.ornament(rank)));
+      (artwork?.layers || []).forEach(layer => ({card, slot, frame}[layer.parent] || frame).append(text('span', `theme-art-layer ${layer.className}`, '')));
+      const rankInCaption = state.art === 'text' || artwork?.rankInCaption;
+      if (!rankInCaption) frame.append(rankNode);
       const badge = ratingNode(item, albumMode, state.art === 'text'); if (badge) frame.append(badge);
       const caption = text('figcaption', 'poster-caption', '');
-      if (theme.id === 'spring' || state.art === 'text') caption.append(rankNode);
+      if (rankInCaption) caption.append(rankNode);
       const name = item.name || `未匹配歌曲 ${item.id}`;
       caption.append(editable('div', 'poster-song', name, `${itemKey}:name`, albumMode ? '专辑名' : '歌名'), editable('div', 'poster-artist', (item.artists || []).map(a => a.name).join(' / ') || '待补全', `${itemKey}:artist`, '音乐人'));
       slot.append(frame);
@@ -381,14 +361,10 @@
   });
   function seasonControl() {
     const holder = $('season-choices'); holder.replaceChildren();
-    const seasons = window.PLAYLIST_SEASONS || [
-      {id: 'spring', name: '春日新芽'}, {id: 'summer', name: '盛夏唱片'},
-      {id: 'autumn', name: '秋日唱片'}, {id: 'winter', name: '冬夜蓝调'}
-    ];
-    seasons.forEach(season => {
-      const button = text('button', `season-choice season-choice--${season.id}`, season.name);
-      button.type = 'button'; button.dataset.season = season.id; button.setAttribute('aria-pressed', String(state.season === season.id));
-      button.addEventListener('click', event => { event.preventDefault(); state.theme = 'seasonal'; state.season = season.id; save(); render(); }); holder.append(button);
+    seasons.forEach(id => {
+      const button = text('button', `season-choice season-choice--${id}`, window.THEMES?.[id]?.name || id);
+      button.type = 'button'; button.dataset.season = id; button.setAttribute('aria-pressed', String(state.season === id));
+      button.addEventListener('click', event => { event.preventDefault(); state.theme = 'seasonal'; state.season = id; save(); render(); }); holder.append(button);
     });
   }
   themes.forEach(theme => {
@@ -427,7 +403,7 @@
     const button = event.target.closest('.theme-choice');
     if (button?.dataset.theme === 'seasonal') $('season-options').hidden = false;
   });
-  function activeTheme() { return state.theme === 'seasonal' ? (state.season || 'spring') : state.theme; }
+  function activeTheme() { return state.theme === 'seasonal' ? (state.season || seasons[0]) : state.theme; }
   function addElement(element) { state.customElements ||= []; state.customElements.push({id: crypto.randomUUID?.() || `${Date.now()}-${Math.random()}`, x: 8, y: 28, width: 24, rotation: 0, layer: 'top', z: 20, scope: $('custom-scope').value, page: page + 1, ...element}); save(); render(); }
   $('custom-text-add').addEventListener('click', () => { const value = $('custom-text').value.trim(); if (!value) return; addElement({kind: 'text', name: value.slice(0, 20), text: value, width: 28, color: $('custom-ink').value}); $('custom-text').value = ''; });
   $('custom-text').addEventListener('keydown', event => { if (event.key === 'Enter') { event.preventDefault(); $('custom-text-add').click(); } });
