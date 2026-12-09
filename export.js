@@ -97,6 +97,9 @@
     if (button.disabled) return;
     button.disabled = true; downloads.replaceChildren();
     status.textContent = '正在准备海报…';
+    // Capture at a fixed preview width so the raster scale does not depend on
+    // the screen size (app.css pins #poster-mount to 780px while capturing).
+    document.documentElement.classList.add('is-capturing');
     try {
       const format = document.getElementById('export-format').value;
       const longEdge = Number(document.getElementById('export-quality').value);
@@ -140,6 +143,9 @@
       status.textContent = `已生成 ${files.length} 张图片，长边 ${longEdge} px。${urls.length > covers.size ? ` ${urls.length - covers.size} 张封面未取得，已保留空位。` : ''}`;
     } catch (error) {
       status.textContent = `导出失败：${error.message || '请重试'}`;
-    } finally { button.disabled = false; }
+    } finally {
+      document.documentElement.classList.remove('is-capturing');
+      button.disabled = false;
+    }
   });
 })();

@@ -37,11 +37,14 @@ with sync_playwright() as p:
         page.goto('http://127.0.0.1:8000', wait_until='domcontentloaded'); page.wait_for_selector('.poster-item')
         page.evaluate("document.querySelector('#welcome').hidden = true")
 
-        # Control cards are an accordion (app.js closes the others), so open
-        # the card that owns a control right before using it.
+        # Settings live in tab panels, so activate the tab that owns a control
+        # right before using it.
         def reveal(selector):
-            page.evaluate("s => { const card = document.querySelector(s).closest('details'); if (card && !card.open) card.open = true; }", selector)
-            page.wait_for_timeout(50)
+            page.evaluate("""s => {
+                const panel = document.querySelector(s).closest('.panel-section');
+                if (panel) document.querySelector(`[aria-controls="${panel.id}"]`).click();
+            }""", selector)
+            page.wait_for_timeout(60)
             return selector
 
         page.select_option(reveal('#export-quality'), '1600')

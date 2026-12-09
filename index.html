@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>年度歌单 · 设计工作室</title>
   <link rel="stylesheet" href="styles.css" />
+  <link rel="stylesheet" href="app.css" />
 </head>
 <body>
   <section id="welcome" class="welcome" hidden aria-labelledby="welcome-title">
@@ -16,78 +17,208 @@
       <div id="welcome-existing" class="welcome-actions" hidden><button id="welcome-enter" type="button">进入上次榜单</button><button id="welcome-clear" class="ghost" type="button">清空缓存并重新开始</button></div>
     </div>
   </section>
-  <main class="shell">
-    <header><p class="eyebrow">ANNUAL PLAYLIST / DESIGN STUDIO</p><h1>这一年的音乐，<em>你的封面故事。</em></h1><p class="intro">选一种表达，让喜欢的音乐留在画面里。</p></header>
-    <section class="studio" aria-label="海报设计">
-      <div class="workspace-status" aria-live="polite"><strong id="workspace-name">准备开始</strong><span id="workspace-meta">选择导入歌单或从零开始</span><span id="workspace-save">未保存</span></div>
-      <aside class="design-controls">
-        <details class="control-card"><summary>榜单与文字</summary><div class="control-body">
-        <label for="chart-type">榜单类型</label><select id="chart-type"><option value="songs">歌曲榜</option><option value="albums">专辑榜</option></select>
-        <p id="album-summary" class="hint" aria-live="polite" hidden></p>
-        <label for="poster-title">榜单标题</label><input id="poster-title" maxlength="60" value="SOTY 2026">
-        <label for="poster-signature">署名</label><input id="poster-signature" maxlength="40" placeholder="你的名字" value="MY YEAR IN MUSIC">
-        <label class="check-label"><input id="rating-enabled" type="checkbox">启用评分</label>
-        <div id="rating-settings" hidden><label for="rating-mode">评分方式</label><select id="rating-mode"><option value="stars">5 分制 · 半星</option><option value="levels">自定义等级</option></select><label for="rating-levels">自定义等级（从低到高，用逗号分隔）</label><input id="rating-levels" value="💣, C, B, A, A+"><p class="hint">点击或拖动星星即可打分；等级模式可编辑等级名称，留空表示尚未评分。</p></div>
-        </div></details>
-        <details class="control-card"><summary>主题与颜色</summary><div class="control-body">
-        <p class="eyebrow">01 / THEME</p><h2>选择你的风格</h2>
-        <div id="theme-options"></div><div id="season-options" hidden><span class="season-label">选择季节</span><div id="season-choices" role="group" aria-label="季节主题"></div></div>
-        <div id="editorial-colors" hidden><label for="editorial-palette">杂志撞色</label><select id="editorial-palette"><option value="acid">黄绿 / 桃红</option><option value="coral">珊瑚红 / 天蓝</option><option value="violet">紫罗兰 / 柠檬黄</option><option value="mint">薄荷绿 / 莓红</option><option value="custom">自定义</option></select><div class="color-pickers"><label>底色<input id="editorial-bg" type="color" value="#ddf23b"></label><label>强调色<input id="editorial-accent" type="color" value="#da2578"></label></div><button id="pick-color" class="ghost" type="button" hidden>从屏幕取强调色</button></div>
-        <div id="custom-design" class="custom-design"><label for="custom-font">自定义字体</label><select id="custom-font"><option value="">主题默认</option><option value="serif">衬线 · Georgia</option><option value="sans">无衬线 · Arial</option><option value="mono">等宽 · ui-monospace</option></select><div class="color-pickers"><label>文字颜色<input id="custom-ink" type="color" value="#302d26"></label><label>强调颜色<input id="custom-accent" type="color" value="#b34f36"></label></div><label for="custom-image">添加装饰图片</label><input id="custom-image" type="file" accept="image/png,image/jpeg,image/webp"><label for="custom-text">添加文字</label><div class="custom-text-add"><input id="custom-text" maxlength="80" placeholder="输入装饰文字"><button id="custom-text-add" type="button">添加</button></div><label for="custom-scope">新装饰应用范围</label><select id="custom-scope"><option value="all">所有页</option><option value="page">仅当前页</option></select><div id="custom-elements" class="custom-elements"></div><p class="hint">选中海报上的装饰后可拖动；使用控点调整大小和角度。页专属装饰按页码保留，页数变化时超出部分会隐藏。</p></div>
-        <div id="filter-effects" class="filter-effects" hidden>
-          <label>风格化滤镜</label>
-          <p class="hint">通用效果，可应用到任何主题上，可多选</p>
-          <div id="filter-choices" class="filter-choices"></div>
+
+  <header class="app-bar">
+    <div class="app-bar__brand">
+      <span class="app-bar__mark" aria-hidden="true">♪</span>
+      <span class="app-bar__title">年度歌单</span>
+    </div>
+    <div class="app-bar__workspace">
+      <strong id="workspace-name">准备开始</strong>
+      <span id="workspace-meta">选择导入歌单或从零开始</span>
+      <span id="workspace-save" class="app-bar__save"></span>
+    </div>
+    <div class="app-bar__actions">
+      <button id="open-add" class="ghost" type="button">添加 / 导入</button>
+      <button id="export-primary" class="primary" type="button">导出图片</button>
+    </div>
+  </header>
+
+  <main class="workspace">
+    <div class="stage">
+      <div class="stage__sticky" role="region" aria-label="海报预览">
+        <div class="stage__bar">
+          <span id="preview-source" class="stage__source">正在准备样稿…</span>
+          <div class="stage__tools">
+            <button id="sort-toggle" type="button" aria-pressed="false">开始排序</button>
+            <div class="page-controls">
+              <button id="page-prev" class="ghost" type="button" aria-label="上一页">‹</button>
+              <span id="page-info" aria-live="polite"></span>
+              <button id="page-next" class="ghost" type="button" aria-label="下一页">›</button>
+            </div>
+          </div>
         </div>
-        </div></details>
-        <details class="control-card"><summary>画布与排版</summary><div class="control-body">
-        <label for="poster-ratio">画布比例</label><select id="poster-ratio"><option value="portrait">3:4 · 竖版海报</option><option value="square">1:1 · 方形封面</option><option value="wide">16:9 · 横版画面</option></select>
-        <label for="poster-cover-mode">封面显示</label><select id="poster-cover-mode"><option value="square">1:1 方形 · 完整显示</option><option value="fill">填满格子 · 居中裁切</option></select>
-        <label class="check-label"><input id="poster-labels" type="checkbox" checked> 显示作品名与音乐人</label>
-        <p class="hint">封面显示方式不改变画布比例。排名按歌单原顺序，完整榜单自动分页。</p>
-        <p class="hint">点击海报中的文字即可修改，按 Enter 完成，Esc 撤销本次编辑。修改排名文字不会移动歌曲。</p>
-        <button id="reset-poster-text" class="ghost" type="button">恢复当前榜单默认文字</button>
-        </div></details>
-        <details class="control-card"><summary>导出图片</summary><div class="control-body">
-        <label for="export-format">图片格式</label><select id="export-format"><option value="png">PNG · 无损图片</option><option value="jpeg">JPG · 较小文件</option></select>
-        <label for="export-quality">分辨率</label><select id="export-quality"><option value="1600">普通 · 长边 1600 px</option><option value="3200" selected>高清 · 长边 3200 px</option></select>
-        <label for="export-scope">导出范围</label><select id="export-scope"><option value="current">当前页</option><option value="all">全部分页 · ZIP 下载</option></select>
-        <label for="export-art">画面内容</label><select id="export-art"><option value="covers">封面与文字</option><option value="text">纯文字 · 保留主题</option></select>
-        <button id="export-button" class="export-button" type="button">导出图片 ↓</button>
-        <p id="export-status" class="hint" role="status" aria-live="polite"></p>
-        <div id="export-downloads"></div>
-        </div></details>
-        <details class="control-card"><summary>工程与备份</summary><div class="control-body">
-        <button id="project-export" class="export-button" type="button">下载工程文件 ↓</button>
-        <label class="project-import-label" for="project-import">导入工程 ZIP</label><input id="project-import" type="file" accept="application/zip,.zip">
-        <p id="project-status" class="hint" role="status"></p>
-        </div></details>
-        <details class="control-card"><summary>导出纯文本</summary><div class="control-body">
-        <button id="text-export-button" class="export-button" type="button">保存纯文字版 ↓</button>
-        <p id="text-export-status" class="hint" role="status"></p>
-        </div></details>
-      </aside>
-      <div class="preview-area"><div class="preview-toolbar"><span id="preview-source">正在准备样稿…</span><span>静态预览</span></div><div class="sort-toolbar"><button id="sort-toggle" type="button" aria-pressed="false">开始排序</button><label>排序方式<select id="sort-method"><option value="manual">手动顺序</option><option value="rating-desc">评分从高到低</option><option value="rating-asc">评分从低到高</option><option value="artist">歌手首字母</option><option value="title">歌曲首字母</option></select></label><span id="sort-info" aria-live="polite"></span></div><div id="poster-mount"></div><div class="page-controls"><button id="page-prev" class="ghost" aria-label="上一页">←</button><span id="page-info" aria-live="polite"></span><button id="page-next" class="ghost" aria-label="下一页">→</button></div></div>
+        <div class="stage__canvas">
+          <div id="poster-mount"></div>
+        </div>
+      </div>
+      <div class="sort-toolbar">
+        <label for="sort-method">排序方式</label>
+        <select id="sort-method"><option value="manual">手动顺序</option><option value="rating-desc">评分从高到低</option><option value="rating-asc">评分从低到高</option><option value="artist">歌手首字母</option><option value="title">歌曲首字母</option></select>
+        <span id="sort-info" aria-live="polite"></span>
+      </div>
+    </div>
+
+    <aside class="panel" aria-label="设计设置">
+      <div class="panel__tabs" role="tablist" aria-label="设计设置">
+        <button type="button" role="tab" id="tab-chart" data-tab="chart" aria-controls="panel-chart" aria-selected="true">榜单</button>
+        <button type="button" role="tab" id="tab-theme" data-tab="theme" aria-controls="panel-theme" aria-selected="false">主题</button>
+        <button type="button" role="tab" id="tab-layout" data-tab="layout" aria-controls="panel-layout" aria-selected="false">排版</button>
+        <button type="button" role="tab" id="tab-export" data-tab="export" aria-controls="panel-export" aria-selected="false">导出</button>
+      </div>
+
+      <div class="panel__body">
+        <section id="panel-chart" class="panel-section" role="tabpanel" aria-labelledby="tab-chart">
+          <label for="chart-type">榜单类型</label>
+          <select id="chart-type"><option value="songs">歌曲榜</option><option value="albums">专辑榜</option></select>
+          <p id="album-summary" class="hint" aria-live="polite" hidden></p>
+          <label for="poster-title">榜单标题</label>
+          <input id="poster-title" maxlength="60" value="SOTY 2026">
+          <label for="poster-signature">署名</label>
+          <input id="poster-signature" maxlength="40" placeholder="你的名字" value="MY YEAR IN MUSIC">
+          <label class="check-label"><input id="rating-enabled" type="checkbox">启用评分</label>
+          <div id="rating-settings" hidden>
+            <label for="rating-mode">评分方式</label>
+            <select id="rating-mode"><option value="stars">5 分制 · 半星</option><option value="levels">自定义等级</option></select>
+            <label for="rating-levels">自定义等级（从低到高，用逗号分隔）</label>
+            <input id="rating-levels" value="💣, C, B, A, A+">
+            <p class="hint">点击或拖动星星即可打分；等级模式可编辑等级名称，留空表示尚未评分。</p>
+          </div>
+        </section>
+
+        <section id="panel-theme" class="panel-section" role="tabpanel" aria-labelledby="tab-theme" hidden>
+          <div id="theme-options" class="theme-options"></div>
+          <div id="season-options" hidden><span class="season-label">选择季节</span><div id="season-choices" class="season-choices" role="group" aria-label="季节主题"></div></div>
+          <div id="editorial-colors" hidden>
+            <label for="editorial-palette">杂志撞色</label>
+            <select id="editorial-palette"><option value="acid">黄绿 / 桃红</option><option value="coral">珊瑚红 / 天蓝</option><option value="violet">紫罗兰 / 柠檬黄</option><option value="mint">薄荷绿 / 莓红</option><option value="custom">自定义</option></select>
+            <div class="color-pickers"><label>底色<input id="editorial-bg" type="color" value="#ddf23b"></label><label>强调色<input id="editorial-accent" type="color" value="#da2578"></label></div>
+            <button id="pick-color" class="ghost" type="button" hidden>从屏幕取强调色</button>
+          </div>
+          <div id="custom-design" class="custom-design">
+            <label for="custom-font">自定义字体</label>
+            <select id="custom-font"><option value="">主题默认</option><option value="serif">衬线 · Georgia</option><option value="sans">无衬线 · Arial</option><option value="mono">等宽 · ui-monospace</option></select>
+            <div class="color-pickers"><label>文字颜色<input id="custom-ink" type="color" value="#302d26"></label><label>强调颜色<input id="custom-accent" type="color" value="#b34f36"></label></div>
+            <label for="custom-image">添加装饰图片</label>
+            <input id="custom-image" type="file" accept="image/png,image/jpeg,image/webp">
+            <label for="custom-text">添加文字</label>
+            <div class="custom-text-add"><input id="custom-text" maxlength="80" placeholder="输入装饰文字"><button id="custom-text-add" type="button">添加</button></div>
+            <label for="custom-scope">新装饰应用范围</label>
+            <select id="custom-scope"><option value="all">所有页</option><option value="page">仅当前页</option></select>
+            <div id="custom-elements" class="custom-elements"></div>
+            <p class="hint">选中海报上的装饰后可拖动；使用控点调整大小和角度。页专属装饰按页码保留，页数变化时超出部分会隐藏。</p>
+          </div>
+          <div id="filter-effects" class="filter-effects" hidden>
+            <label>风格化滤镜</label>
+            <p class="hint">通用效果，可应用到任何主题上，可多选</p>
+            <div id="filter-choices" class="filter-choices"></div>
+          </div>
+        </section>
+
+        <section id="panel-layout" class="panel-section" role="tabpanel" aria-labelledby="tab-layout" hidden>
+          <label for="poster-ratio">画布比例</label>
+          <select id="poster-ratio"><option value="portrait">3:4 · 竖版海报</option><option value="square">1:1 · 方形封面</option><option value="wide">16:9 · 横版画面</option></select>
+          <label for="poster-cover-mode">封面显示</label>
+          <select id="poster-cover-mode"><option value="square">1:1 方形 · 完整显示</option><option value="fill">填满格子 · 居中裁切</option></select>
+          <label class="check-label"><input id="poster-labels" type="checkbox" checked> 显示作品名与音乐人</label>
+          <p class="hint">封面显示方式不改变画布比例。排名按歌单原顺序，完整榜单自动分页。</p>
+          <p class="hint">点击海报中的文字即可修改，按 Enter 完成，Esc 撤销本次修改。修改排名文字不会移动歌曲。</p>
+          <button id="reset-poster-text" class="ghost" type="button">恢复当前榜单默认文字</button>
+        </section>
+
+        <section id="panel-export" class="panel-section" role="tabpanel" aria-labelledby="tab-export" hidden>
+          <label for="export-format">图片格式</label>
+          <select id="export-format"><option value="png">PNG · 无损图片</option><option value="jpeg">JPG · 较小文件</option></select>
+          <label for="export-quality">分辨率</label>
+          <select id="export-quality"><option value="1600">普通 · 长边 1600 px</option><option value="3200" selected>高清 · 长边 3200 px</option></select>
+          <label for="export-scope">导出范围</label>
+          <select id="export-scope"><option value="current">当前页</option><option value="all">全部分页 · ZIP 下载</option></select>
+          <label for="export-art">画面内容</label>
+          <select id="export-art"><option value="covers">封面与文字</option><option value="text">纯文字 · 保留主题</option></select>
+          <button id="export-button" class="export-button primary" type="button">导出图片 ↓</button>
+          <p id="export-status" class="hint" role="status" aria-live="polite"></p>
+          <div id="export-downloads"></div>
+
+          <hr class="export-divider">
+          <h3 class="panel-heading">工程与备份</h3>
+          <button id="project-export" class="export-button ghost" type="button">下载工程文件 ↓</button>
+          <label class="project-import-label" for="project-import">导入工程 ZIP</label>
+          <input id="project-import" type="file" accept="application/zip,.zip">
+          <p id="project-status" class="hint" role="status"></p>
+
+          <hr class="export-divider">
+          <h3 class="panel-heading">纯文本</h3>
+          <button id="text-export-button" class="export-button ghost" type="button">保存纯文字版 ↓</button>
+          <p id="text-export-status" class="hint" role="status"></p>
+        </section>
+      </div>
+    </aside>
+
+    <section id="result" class="library" hidden>
+      <div class="library__head">
+        <div>
+          <h2 id="playlist-name"></h2>
+          <p id="summary" class="muted"></p>
+        </div>
+        <div class="library__actions">
+          <button id="list-sort-toggle" class="ghost" type="button" aria-pressed="false">开始排序</button>
+          <button id="clear" class="ghost" type="button">清除本地记录</button>
+        </div>
+      </div>
+      <div id="songs" class="songs"></div>
     </section>
-    <section class="import-card manual-panel">
-      <h2>继续收藏，或者从零开始</h2>
-      <div class="form-row"><input id="new-title" aria-label="新榜单名称" placeholder="我的年度榜单"><select id="new-type" aria-label="新榜单类型"><option value="songs">歌曲榜</option><option value="albums">专辑榜</option></select><button id="new-chart">新建空白榜单</button></div>
-      <p class="hint">新建后当前草稿会被替换；请先下载工程文件保留之前的作品。</p>
-      <form id="search-form" class="form-row"><input id="search-query" placeholder="搜索作品名或音乐人" aria-label="搜索作品"><span class="provider-switch" role="group" aria-label="搜索来源"><button type="button" data-provider="itunes" aria-pressed="true">Apple</button><button type="button" data-provider="netease" aria-pressed="false">网易云</button></span><select id="search-provider" aria-label="搜索来源" hidden><option value="itunes">Apple / iTunes</option><option value="netease">网易云音乐</option></select><button>搜索</button></form>
-      <p id="manual-status" class="hint" role="status"></p><div id="search-results" class="search-results" aria-live="polite"></div>
-      <details class="batch-import"><summary>粘贴歌单文本（每行一首）</summary><p class="hint">支持「歌名 - 歌手」或「歌名｜歌手」。会逐行搜索 Apple Music，默认使用第一个匹配结果；导入后仍可在列表中替换封面和文字。</p><textarea id="batch-text" rows="7" placeholder="歌名 - 歌手\n另一首歌 - 另一位歌手"></textarea><button id="batch-import-button" type="button">匹配并加入当前榜单</button></details>
-      <details><summary>找不到？自己填写</summary><form id="manual-form" class="manual-form"><label>作品名称<input id="manual-name" required maxlength="200"></label><label>音乐人<input id="manual-artist" maxlength="200"></label><label>所属专辑（歌曲可选）<input id="manual-album" maxlength="200"></label><label>封面图片<input id="manual-cover" type="file" accept="image/png,image/jpeg,image/webp"></label><button>加入当前榜单</button></form></details>
-    </section>
-    <section class="import-card">
-      <label for="playlist-url">网易云歌单链接</label>
-      <div class="form-row"><input id="playlist-url" value="https://music.163.com/playlist?id=18081287035" placeholder="粘贴歌单链接或输入歌单 ID" /><button id="import">导入指定区间 <span>→</span></button></div>
-      <div class="playlist-range"><label>从第 <input id="playlist-start" type="number" min="1" value="1" inputmode="numeric"></label><label>到第 <input id="playlist-end" type="number" min="1" value="100" inputmode="numeric"></label><button id="import-next" class="ghost" type="button" disabled>继续导入下一页</button></div>
-      <p class="hint">每次最多导入 100 首。可指定任意连续区间，例如 101–200；歌单总数会保留，分批导入会追加到当前榜单。</p>
-    </section>
-    <section id="status" class="status" hidden></section><div id="undo-bar" class="undo-bar" hidden><span id="undo-message"></span><button id="undo-delete" type="button">撤销</button></div>
-    <section id="result" hidden><div class="result-head"><div><p class="eyebrow">IMPORT RESULT</p><h2 id="playlist-name"></h2><p id="summary" class="muted"></p></div><button id="list-sort-toggle" class="ghost" type="button" aria-pressed="false">开始排序</button><button id="clear" class="ghost">清除本地记录</button></div><div id="songs" class="songs"></div></section>
-    <footer class="site-footer">本工具用于整理个人音乐榜单，与音乐平台无关联。歌曲资料和封面归各权利人所有，数据来源以作品记录为准。<a href="LEGAL.md">使用与数据说明</a> · <a href="LICENSE">代码许可</a><span class="footer-support">觉得有帮助？欢迎在 <a href="https://github.com/ChlorophyllC/annual-playlist" target="_blank" rel="noopener noreferrer">GitHub 点个 Star</a>。</span><span class="footer-privacy">本站仅使用匿名访问统计改善功能，不收集歌单内容、搜索词或上传图片。</span></footer></main>
+  </main>
+
+  <footer class="site-footer">本工具用于整理个人音乐榜单，与音乐平台无关联。歌曲资料和封面归各权利人所有，数据来源以作品记录为准。<a href="LEGAL.md">使用与数据说明</a> · <a href="LICENSE">代码许可</a><span class="footer-support">觉得有帮助？欢迎在 <a href="https://github.com/ChlorophyllC/annual-playlist" target="_blank" rel="noopener noreferrer">GitHub 点个 Star</a>。</span><span class="footer-privacy">本站仅使用匿名访问统计改善功能，不收集歌单内容、搜索词或上传图片。</span></footer>
+
+  <section id="status" class="status" hidden role="status" aria-live="polite"></section>
+  <div id="undo-bar" class="undo-bar" hidden><span id="undo-message"></span><button id="undo-delete" type="button">撤销</button></div>
+
+  <dialog id="add-dialog" class="dialog" aria-labelledby="add-dialog-title">
+    <div class="dialog__head">
+      <h2 id="add-dialog-title">添加与导入</h2>
+      <button id="add-close" class="dialog__close" type="button" aria-label="关闭">×</button>
+    </div>
+    <div class="dialog__tabs" role="tablist" aria-label="添加方式">
+      <button type="button" role="tab" id="add-tab-netease" data-add-tab="netease" aria-controls="add-netease" aria-selected="true">网易云歌单</button>
+      <button type="button" role="tab" id="add-tab-search" data-add-tab="search" aria-controls="add-search" aria-selected="false">搜索添加</button>
+      <button type="button" role="tab" id="add-tab-batch" data-add-tab="batch" aria-controls="add-batch" aria-selected="false">粘贴文本</button>
+      <button type="button" role="tab" id="add-tab-manual" data-add-tab="manual" aria-controls="add-manual" aria-selected="false">手动填写</button>
+      <button type="button" role="tab" id="add-tab-new" data-add-tab="new" aria-controls="add-new" aria-selected="false">新建榜单</button>
+    </div>
+    <p id="manual-status" class="hint dialog__status" role="status" aria-live="polite"></p>
+    <div class="dialog__body">
+      <section id="add-netease" class="dialog-section" role="tabpanel" aria-labelledby="add-tab-netease">
+        <label for="playlist-url">网易云歌单链接</label>
+        <div class="form-row"><input id="playlist-url" value="https://music.163.com/playlist?id=18081287035" placeholder="粘贴歌单链接或输入歌单 ID" /><button id="import" type="button">导入指定区间 <span>→</span></button></div>
+        <div class="playlist-range"><label>从第 <input id="playlist-start" type="number" min="1" value="1" inputmode="numeric"></label><label>到第 <input id="playlist-end" type="number" min="1" value="100" inputmode="numeric"></label><button id="import-next" class="ghost" type="button" disabled>继续导入下一页</button></div>
+        <p class="hint">每次最多导入 100 首。可指定任意连续区间，例如 101–200；歌单总数会保留，分批导入会追加到当前榜单。</p>
+      </section>
+
+      <section id="add-search" class="dialog-section" role="tabpanel" aria-labelledby="add-tab-search" hidden>
+        <form id="search-form" class="form-row"><input id="search-query" placeholder="搜索作品名或音乐人" aria-label="搜索作品"><span class="provider-switch" role="group" aria-label="搜索来源"><button type="button" data-provider="itunes" aria-pressed="true">Apple</button><button type="button" data-provider="netease" aria-pressed="false">网易云</button></span><select id="search-provider" aria-label="搜索来源" hidden><option value="itunes">Apple / iTunes</option><option value="netease">网易云音乐</option></select><button>搜索</button></form>
+        <div id="search-results" class="search-results" aria-live="polite"></div>
+      </section>
+
+      <section id="add-batch" class="dialog-section" role="tabpanel" aria-labelledby="add-tab-batch" hidden>
+        <p class="hint">支持「歌名 - 歌手」或「歌名｜歌手」。会逐行搜索 Apple Music，默认使用第一个匹配结果；导入后仍可在列表中替换封面和文字。</p>
+        <textarea id="batch-text" rows="7" placeholder="歌名 - 歌手&#10;另一首歌 - 另一位歌手"></textarea>
+        <button id="batch-import-button" type="button">匹配并加入当前榜单</button>
+      </section>
+
+      <section id="add-manual" class="dialog-section" role="tabpanel" aria-labelledby="add-tab-manual" hidden>
+        <form id="manual-form" class="manual-form"><label>作品名称<input id="manual-name" required maxlength="200"></label><label>音乐人<input id="manual-artist" maxlength="200"></label><label>所属专辑（歌曲可选）<input id="manual-album" maxlength="200"></label><label>封面图片<input id="manual-cover" type="file" accept="image/png,image/jpeg,image/webp"></label><button>加入当前榜单</button></form>
+      </section>
+
+      <section id="add-new" class="dialog-section" role="tabpanel" aria-labelledby="add-tab-new" hidden>
+        <div class="form-row"><input id="new-title" aria-label="新榜单名称" placeholder="我的年度榜单"><select id="new-type" aria-label="新榜单类型"><option value="songs">歌曲榜</option><option value="albums">专辑榜</option></select><button id="new-chart" type="button">新建空白榜单</button></div>
+        <p class="hint">新建后当前草稿会被替换；请先下载工程文件保留之前的作品。</p>
+      </section>
+    </div>
+  </dialog>
+
   <nav class="mobile-actions" aria-label="快速操作"><button id="mobile-save" type="button">保存工程</button><button id="mobile-export" type="button">导出图片</button></nav>
+
   <script src="assets.js"></script>
   <script>window.ANNUAL_PLAYLIST_ANALYTICS_TOKEN = '9af46092addc4ee9a75877b8e319dee3';</script>
   <script src="analytics.js"></script>

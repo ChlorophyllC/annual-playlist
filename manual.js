@@ -11,11 +11,11 @@
   }
   $('new-chart').addEventListener('click',async()=>{
     const existing=window.getProjectState();
-    if(existing.playlist?.items.length&&!window.skipNewChartConfirm&&!confirm('新建会替换当前草稿。已下载工程文件备份，继续新建？'))return;
-    window.skipNewChartConfirm = false;
+    if(existing.playlist?.items.length&&!confirm('新建会替换当前草稿。已下载工程文件备份，继续新建？'))return;
     const title=$('new-title').value.trim()||'我的音乐榜单';
     await window.loadProjectState({playlist:{playlist:{id:'manual:'+crypto.randomUUID(),name:title,count:0},items:[],sourceCount:0},design:{...existing.design,chartType:$('new-type').value,title}});
     status.textContent='空白榜单已创建，搜索或自行填写作品即可开始。';
+    $('add-dialog').close();
   });
   async function add(entry, image) {
     if(!window.getProjectState().playlist)throw new Error('请先新建榜单');
@@ -62,7 +62,7 @@
     try{
       const cover=file?await ChartAssets.normalize(file):'';
       await window.addChartItem({id,kind:type==='albums'?'album':'song',matched:true,name,artists:artist?[{name:artist}]:[],album:{id:type==='albums'||album?id:null,name:type==='albums'?name:album,cover,artists:type==='albums'&&artist?[{name:artist}]:[]},source:'用户填写'});
-      event.target.reset();status.textContent='已加入当前榜单并保存。';
+      event.target.reset();status.textContent='已加入当前榜单并保存。';$('add-dialog').close();
     }catch(error){status.textContent=error.message;}finally{button.disabled=false;}
   });
   $('batch-import-button').addEventListener('click', async () => {

@@ -205,6 +205,9 @@
     const footer = text('div', 'poster-footer', '');
     footer.append(editable('span', '', 'SELECTED WITH LOVE', 'footer', '页脚'), editable('span', '', `${String(page + 1).padStart(2, '0')} / ${String(pages).padStart(2, '0')}`, `page:${page}`, '当前页码文案'));
     poster.append(head, grid, footer); $('poster-mount').replaceChildren(poster);
+    // The stage sizes the preview from the poster aspect ratio, so narrow
+    // screens keep the whole poster visible instead of cropping it.
+    document.documentElement.style.setProperty('--poster-ar', state.ratio === 'square' ? 1 : state.ratio === 'wide' ? 16 / 9 : .75);
 
     // Apply theme decorations using new theme system
     if (window.applyTheme && window.THEMES && window.THEMES[theme.id]) {

@@ -46,7 +46,8 @@ API key 只能放服务端环境变量，不提交到 GitHub。静态版不是�
 ## 实现结构
 
 - `design.js`：榜单派生、编辑、主题预览与 UI 同步。
-- `themes.js`、`styles.css`：可扩展主题与布局。
+- `themes.js`、`styles.css`：可扩展主题与海报布局。
+- `app.css`：界面外壳（顶栏、设置面板、对话框、列表）的样式，与海报渲染样式分开。
 - `albums.js`、`sorting.js`：专辑合并和排序。
 - `assets.js`、`project.js`：IndexedDB、图片归档与工程格式。
 - `manual.js`：搜索和手动添加。
