@@ -64,8 +64,8 @@ with sync_playwright() as p:
         page.locator('#songs .song .sort-step').nth(1).click()
         page.wait_for_function("document.querySelector('#songs .song .song-name').textContent === %s" % json.dumps(before[1]))
 
-        # Dragging keeps a full-width mark on screen and never reorders on a
-        # drop that would not change anything.
+        # Dragging keeps a full-width mark on screen, the mark never sits on a
+        # selection ring, and a drop that changes nothing is not recorded.
         rows = page.locator('#songs .song')
         def drag(x1, y1, x2, y2):
             page.mouse.move(x1, y1); page.mouse.down()
@@ -77,10 +77,25 @@ with sync_playwright() as p:
               if (!line || line.hidden) return null;
               return {host: line.parentElement.className, width: Math.round(line.getBoundingClientRect().width), hostWidth: Math.round(line.parentElement.getBoundingClientRect().width)};
             }""")
+        def rings_on_mark():
+            return page.evaluate("""() => {
+              const line = document.querySelector('.drop-line');
+              if (!line || line.hidden) return [];
+              const l = line.getBoundingClientRect();
+              return [...document.querySelectorAll('.sort-selected')].flatMap(node => {
+                const s = getComputedStyle(node);
+                if (s.outlineStyle === 'none') return [];
+                const w = parseFloat(s.outlineWidth) || 0, o = parseFloat(s.outlineOffset) || 0;
+                const r = node.getBoundingClientRect();
+                const hit = l.bottom > r.top - o - w && l.top < r.bottom + o + w && l.right > r.left - o - w && l.left < r.right + o + w;
+                return hit ? [node.className] : [];
+              });
+            }""")
         third, fifth = rows.nth(2).bounding_box(), rows.nth(4).bounding_box()
         drag(third['x'] + 200, third['y'] + third['height'] / 2, fifth['x'] + 200, fifth['y'] + 4)
         single = mark()
         assert single and single['host'] == 'songs' and abs(single['width'] - single['hostWidth']) <= 1, single
+        assert rings_on_mark() == []
         page.mouse.up(); page.wait_for_timeout(250)
         moved = names(page)
         assert moved[2] == before[3] and moved[3] == before[2], moved[:5]
@@ -93,6 +108,18 @@ with sync_playwright() as p:
         first = rows.nth(0).bounding_box()
         drag(first['x'] + 200, first['y'] + first['height'] / 2, first['x'] + 200, first['y'] + first['height'] - 4)
         assert mark() is not None
+        assert rings_on_mark() == []
+        page.mouse.up(); page.wait_for_timeout(250)
+
+        # The same on the poster, where the cards do carry a ring.
+        cards = page.locator('.poster-item')
+        cards.nth(0).locator('.sort-check').click(); cards.nth(1).locator('.sort-check').click()
+        page.wait_for_timeout(120)
+        card, below = cards.nth(0).bounding_box(), cards.nth(4).bounding_box()
+        drag(card['x'] + card['width'] / 2, card['y'] + card['height'] / 2, below['x'] + below['width'] / 2, below['y'] + 6)
+        poster = mark()
+        assert poster and poster['host'] == 'poster-grid' and abs(poster['width'] - poster['hostWidth']) <= 1, poster
+        assert rings_on_mark() == []
         page.mouse.up(); page.wait_for_timeout(250)
 
         # The filter hides rows and Enter jumps to the first match.
