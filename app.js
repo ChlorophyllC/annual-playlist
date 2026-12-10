@@ -8,6 +8,30 @@ const status = $('#status');
 const savedKey = 'annual-playlist:last-import';
 const welcome = $('#welcome');
 
+// Appearance: light in daylight, dark at night, unless the user picks one.
+const appearanceKey = 'annual-playlist:appearance';
+const appearanceLabels = {auto: '自动', light: '浅色', dark: '深色'};
+function resolveAppearance(saved) {
+  if (saved !== 'auto') return saved;
+  const hour = new Date().getHours();
+  return hour >= 6 && hour < 18 ? 'light' : 'dark';
+}
+function applyAppearance() {
+  const saved = document.documentElement.dataset.appearance || 'auto';
+  document.documentElement.dataset.theme = resolveAppearance(saved);
+  $('#appearance-label').textContent = appearanceLabels[saved];
+  $('#appearance').setAttribute('aria-label', `外观：${appearanceLabels[saved]}（点击切换）`);
+}
+$('#appearance').addEventListener('click', () => {
+  const order = ['auto', 'light', 'dark'];
+  const next = order[(order.indexOf(document.documentElement.dataset.appearance || 'auto') + 1) % order.length];
+  document.documentElement.dataset.appearance = next;
+  try { localStorage.setItem(appearanceKey, next); } catch (_) {}
+  applyAppearance();
+});
+applyAppearance();
+setInterval(applyAppearance, 60000);
+
 // Tabs replace the old accordion: one visible panel per tablist, arrow keys move
 // between tabs, and every control stays reachable without expanding anything.
 function setupTabs(tablist, tabSelector) {

@@ -36,7 +36,9 @@ function installChartDrag({active, selection, select, move}) {
     scrollFrame = requestAnimationFrame(autoScroll);
   }
   document.addEventListener('pointerdown', event => {
-    if (!active() || event.button !== 0 || event.target.closest('input,button')) return;
+    // The cover is a button for its own tools, but in sort mode the whole row
+    // is a drag surface, so it does not opt out here.
+    if (!active() || event.button !== 0 || event.target.closest('input,button:not(.cover-button)')) return;
     const card = event.target.closest('[data-sort-key]');
     if (!card || (event.pointerType !== 'mouse' && !event.target.closest('.drag-handle'))) return;
     // Cancel native text selection before the drag threshold is reached.
@@ -49,7 +51,7 @@ function installChartDrag({active, selection, select, move}) {
   }, {passive: false});
   document.addEventListener('selectstart', event => {
     const target = event.target.nodeType === 1 ? event.target : event.target.parentElement;
-    if (active() && target?.closest('[data-sort-key]') && !target.closest('input,button')) event.preventDefault();
+    if (active() && target?.closest('[data-sort-key]') && !target.closest('input,button:not(.cover-button)')) event.preventDefault();
   });
   document.addEventListener('pointermove', event => {
     if (!drag || event.pointerId !== drag.id) return;

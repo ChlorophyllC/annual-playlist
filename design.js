@@ -13,12 +13,18 @@
   if (!['square', 'fill'].includes(state.coverMode)) state.coverMode = 'square';
   if (!['songs', 'albums'].includes(state.chartType)) state.chartType = 'songs';
   if (!state.textEdits || typeof state.textEdits !== 'object') state.textEdits = {};
-  let sorting = false, selected = new Set(), currentItems = [];
+  let sorting = false, selected = new Set(), currentItems = [], openKey = null;
   if (!state.orders) state.orders = {};
   if (!state.ratings || typeof state.ratings !== 'object') state.ratings = {};
   let data = null, sample = null, page = 0, imported = false;
   const $ = id => document.getElementById(id);
   const text = (tag, className, content) => { const node = document.createElement(tag); node.className = className; node.textContent = content; return node; };
+  const icon = d => {
+    const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+    svg.setAttribute('viewBox', '0 0 16 16'); svg.setAttribute('aria-hidden', 'true');
+    const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+    path.setAttribute('d', d); svg.append(path); return svg;
+  };
   // Theme material as a decorative, synchronously decoded image node.
   const artImage = (className, src) => { const image = new Image(); image.className = `theme-art ${className}`; image.alt = ''; image.decoding = 'sync'; image.draggable = false; image.src = src; return image; };
   function save() { try { localStorage.setItem(key, JSON.stringify(state)); } catch (_) { showStatus('本地保存失败，请下载工程文件备份', true); } }
@@ -126,7 +132,7 @@
     });
     return chart;
   }
-  function render() {
+  function render(options = {}) {
     if (!data) return;
     const selectedTheme = state.theme === 'seasonal' ? (state.season || seasons[0]) : state.theme;
     const albumMode = state.chartType === 'albums';
@@ -134,9 +140,10 @@
     const items = applyChartOrder(chart.items, state.orders[editKey()] || [], state.chartType);
     currentItems = items;
     document.body.classList.toggle('sorting-mode', sorting);
-    $('list-sort-toggle').textContent = sorting ? '完成排序' : '开始排序';
+    $('list-browse').setAttribute('aria-pressed', String(!sorting));
     $('list-sort-toggle').setAttribute('aria-pressed', String(sorting));
-    $('sort-info').textContent = sorting ? '勾选可多选；拖动卡片或把手，按标线放下。修改即时保存。' : '普通模式 · 可编辑和复制文字';
+    $('sort-bar').hidden = !sorting;
+    $('sort-info').textContent = '拖动条目或右侧把手即可调整顺序，勾选可多选；修改即时保存。';
     $('album-summary').hidden = !albumMode;
     $('album-summary').textContent = `从 ${data.items.length} 首歌曲提取 ${items.length} 张专辑，按首次出现排序。${chart.unresolved.length ? `${chart.unresolved.length} 首缺少专辑信息，未纳入专辑榜；可在下方导入列表查看。` : ''}${items.some(item => item.artistSource === 'tracks') ? '部分音乐人来自已导入歌曲，可能不是完整专辑署名，可点击修改。' : ''}`;
     $('poster-title').value = edits().title ?? defaultTitle();
@@ -227,7 +234,7 @@
     });
     $('page-info').textContent = items.length ? `第 ${page + 1} / ${pages} 页 · 每页最多 ${count} ${albumMode ? '张' : '首'}` : '暂无可展示的作品';
     $('page-prev').disabled = page === 0; $('page-next').disabled = page === pages - 1;
-    renderList(items, albumMode);
+    if (!options.skipList) renderList(items, albumMode);
     $('preview-source').textContent = `${imported ? '你的歌单' : '示例歌单'} / ${data.playlist.name}`;
   }
   function updateSelection(value) {
@@ -262,15 +269,32 @@
     $('summary').textContent = `原始歌单 ${data.playlist.count} 首 · 当前 ${items.length} ${albumMode ? '张专辑' : '首歌曲'} · 与预览同步`;
     const cards = items.map((item, index) => {
       const card = text('article', 'song', '');
+      const itemKey = chartItemKey(item, state.chartType);
       card.append(text('span', 'index', String(index + 1).padStart(2, '0')));
+      // The artwork is the entry point for its own tools, so the row itself
+      // stays free of hover strips.
+      const cover = text('button', 'cover-button', '');
+      cover.type = 'button';
+      cover.setAttribute('aria-label', `更换封面：${item.name || item.id}`);
+      cover.setAttribute('aria-expanded', 'false');
       const image = new Image(); image.className = 'cover'; image.alt = '专辑封面'; image.referrerPolicy = 'no-referrer'; image.draggable = false;
       if (item.album?.cover) image.src = item.album.cover;
       image.addEventListener('error', () => { image.removeAttribute('src'); }, {once: true});
+      cover.append(image, text('span', 'cover-hint', '更换封面'));
       const info = text('div', 'song-info', '');
       const field = albumMode ? `album:${item.id}` : `item:${item.id}:${item.position ?? index + 1}`;
-      info.append(text('div', 'song-name', edits()[`${field}:name`] ?? item.name ?? `未匹配歌曲 ${item.id}`), text('div', 'artist', edits()[`${field}:artist`] ?? (item.artists || []).map(a => a.name).join(' / ')));
-      info.append(text('div', 'album', albumMode ? `歌单内 ${item.tracks.length} 首歌曲` : item.album?.name || '专辑信息待补全'));
-      const coverTools = text('div', 'cover-tools', '');
+      // Editing here writes the same fields the poster reads, so the preview
+      // follows without rebuilding the row the caret is in.
+      const refresh = () => render({skipList: true});
+      info.append(
+        editable('div', 'song-name', item.name ?? `未匹配歌曲 ${item.id}`, `${field}:name`, albumMode ? '专辑名' : '歌名', refresh),
+        editable('div', 'artist', (item.artists || []).map(a => a.name).join(' / '), `${field}:artist`, '音乐人', refresh)
+      );
+      info.append(albumMode
+        ? text('div', 'album', `歌单内 ${item.tracks.length} 首歌曲`)
+        : editable('div', 'album', item.album?.name || '专辑信息待补全', `${field}:album`, '专辑', refresh));
+      const coverTools = text('div', 'row-tools', '');
+      coverTools.hidden = true;
       const file = document.createElement('input'); file.type = 'file'; file.accept = 'image/*'; file.className = 'cover-file'; file.id = `cover-file-${index}`;
       const upload = text('label', 'cover-action', '上传封面'); upload.htmlFor = file.id;
       const urlInput = document.createElement('input'); urlInput.className = 'cover-url'; urlInput.placeholder = 'Last.fm / 图片 URL'; urlInput.value = item.album?.sourceCover || (item.album?.cover?.startsWith('http') ? item.album.cover : '');
@@ -296,8 +320,10 @@
         finally { applyUrl.disabled = false; }
       });
       coverTools.append(file, upload, urlInput, applyUrl);
-      const remove = text('button', 'cover-action delete-action', '删除');
-      remove.type = 'button'; remove.setAttribute('aria-label', `删除${albumMode ? '专辑' : '歌曲'}：${item.name || item.id}`);
+      const remove = text('button', 'row-action delete-action', '');
+      remove.type = 'button'; remove.title = '删除';
+      remove.setAttribute('aria-label', `删除${albumMode ? '专辑' : '歌曲'}：${item.name || item.id}`);
+      remove.append(icon('M2.5 4.5h11M6 4.5V3a1 1 0 0 1 1-1h2a1 1 0 0 1 1 1v1.5M4 4.5l.6 8a1 1 0 0 0 1 .9h4.8a1 1 0 0 0 1-.9l.6-8'));
       remove.addEventListener('click', async () => {
         remove.disabled = true;
         try {
@@ -305,8 +331,24 @@
           showStatus(`已删除${albumMode ? '专辑' : '歌曲'}「${item.name || item.id}」`);
         } catch (error) { remove.disabled = false; showStatus(error.message || '删除失败', true); }
       });
-      coverTools.append(remove);
-      card.append(image, info, coverTools);
+      const setOpen = open => {
+        card.classList.toggle('is-open', open);
+        coverTools.hidden = !open;
+        cover.setAttribute('aria-expanded', String(open));
+        openKey = open ? itemKey : null;
+      };
+      cover.addEventListener('click', () => {
+        if (sorting) return;
+        const open = !card.classList.contains('is-open');
+        document.querySelectorAll('.song.is-open').forEach(node => {
+          node.classList.remove('is-open');
+          node.querySelector('.row-tools').hidden = true;
+          node.querySelector('.cover-button')?.setAttribute('aria-expanded', 'false');
+        });
+        setOpen(open);
+      });
+      if (openKey === itemKey) setOpen(true);
+      card.append(cover, info, remove, coverTools);
       if (state.ratingEnabled) card.append(ratingControl(item, albumMode));
       decorateSortCard(card, item, index + 1); return card;
     });
@@ -317,7 +359,9 @@
       if (missing.length) $('songs').append(text('p', 'hint', `未纳入：${missing.map(item => item.name || item.id).join('、')}`));
     }
   }
-  $('list-sort-toggle').addEventListener('click', () => { sorting = !sorting; selected.clear(); render(); });
+  function setSorting(value) { if (sorting === value) return; sorting = value; selected.clear(); openKey = null; render(); }
+  $('list-sort-toggle').addEventListener('click', () => setSorting(true));
+  $('list-browse').addEventListener('click', () => setSorting(false));
   $('rating-enabled').checked = state.ratingEnabled;
   $('rating-mode').value = state.ratingMode;
   $('rating-levels').value = state.ratingLevels;
@@ -531,7 +575,7 @@
     const items = applyChartOrder(chart.items, state.orders[editKey()] || [], state.chartType);
     return {title: edits().title ?? defaultTitle(), type: state.chartType, items: items.map((item, index) => {
       const itemKey = albumMode ? `album:${item.id}` : `item:${item.id}:${item.position ?? index + 1}`;
-      return {rank: index + 1, name: edits()[`${itemKey}:name`] ?? item.name ?? `未匹配歌曲 ${item.id}`, artists: edits()[`${itemKey}:artist`] ?? (item.artists || []).map(a => a.name).join(' / '), album: item.album?.name || '', sourceId: item.id};
+      return {rank: index + 1, name: edits()[`${itemKey}:name`] ?? item.name ?? `未匹配歌曲 ${item.id}`, artists: edits()[`${itemKey}:artist`] ?? (item.artists || []).map(a => a.name).join(' / '), album: edits()[`${itemKey}:album`] ?? item.album?.name ?? '', sourceId: item.id};
     }), unresolved: chart.unresolved};
   };
 })();

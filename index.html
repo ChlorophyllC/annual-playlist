@@ -4,6 +4,17 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>年度歌单 · 设计工作室</title>
+  <script>
+    // Resolve the appearance before first paint so the page never flashes.
+    (() => {
+      let saved = 'auto';
+      try { saved = localStorage.getItem('annual-playlist:appearance') || 'auto'; } catch (_) {}
+      if (!['auto', 'light', 'dark'].includes(saved)) saved = 'auto';
+      const hour = new Date().getHours();
+      document.documentElement.dataset.appearance = saved;
+      document.documentElement.dataset.theme = saved === 'auto' ? (hour >= 6 && hour < 18 ? 'light' : 'dark') : saved;
+    })();
+  </script>
   <link rel="stylesheet" href="app.css" />
   <link rel="stylesheet" href="poster.css" />
 </head>
@@ -29,6 +40,11 @@
       <span id="workspace-save" class="app-bar__save"></span>
     </div>
     <div class="app-bar__actions">
+      <button id="appearance" class="ghost appearance" type="button" aria-label="外观">
+        <svg class="appearance__sun" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="3.1"/><path d="M8 1.2v1.6M8 13.2v1.6M1.2 8h1.6M13.2 8h1.6M3.2 3.2l1.1 1.1M11.7 11.7l1.1 1.1M3.2 12.8l1.1-1.1M11.7 4.3l1.1-1.1"/></svg>
+        <svg class="appearance__moon" viewBox="0 0 16 16" aria-hidden="true"><path d="M13.4 9.7A5.7 5.7 0 0 1 6.3 2.6a5.7 5.7 0 1 0 7.1 7.1z"/></svg>
+        <span id="appearance-label">自动</span>
+      </button>
       <button id="open-add" class="ghost" type="button">添加 / 导入</button>
       <button id="export-primary" class="primary" type="button">导出图片</button>
     </div>
@@ -156,13 +172,18 @@
           <p id="summary" class="muted"></p>
         </div>
         <div class="library__actions">
-          <label class="library__sort" for="sort-method">排序方式<select id="sort-method"><option value="manual">手动顺序</option><option value="rating-desc">评分从高到低</option><option value="rating-asc">评分从低到高</option><option value="artist">歌手首字母</option><option value="title">歌曲首字母</option></select></label>
-          <button id="list-sort-toggle" class="ghost" type="button" aria-pressed="false">开始排序</button>
-          <button id="clear" class="ghost" type="button">清除本地记录</button>
+          <div class="mode-switch" role="group" aria-label="列表模式">
+            <button id="list-browse" type="button" aria-pressed="true">浏览</button>
+            <button id="list-sort-toggle" type="button" aria-pressed="false">排序</button>
+          </div>
+          <div id="sort-bar" class="sort-bar" hidden>
+            <label for="sort-method">排序方式</label>
+            <select id="sort-method"><option value="manual">手动顺序</option><option value="rating-desc">评分从高到低</option><option value="rating-asc">评分从低到高</option><option value="artist">歌手首字母</option><option value="title">歌曲首字母</option></select>
+            <p id="sort-info" class="hint" aria-live="polite"></p>
+          </div>
         </div>
       </div>
       <div class="library__scroll">
-        <p id="sort-info" class="hint" aria-live="polite"></p>
         <div id="songs" class="songs"></div>
       </div>
       <footer class="site-footer">
@@ -171,6 +192,7 @@
           <summary>数据与许可说明</summary>
           <p>本工具用于整理个人音乐榜单，与音乐平台无关联。歌曲资料和封面归各权利人所有，数据来源以作品记录为准。<a href="LEGAL.md">使用与数据说明</a> · <a href="LICENSE">代码许可</a></p>
           <p>本站仅使用匿名访问统计改善功能，不收集歌单内容、搜索词或上传图片。</p>
+          <button id="clear" class="link-danger" type="button">清除本地记录</button>
         </details>
       </footer>
     </section>
