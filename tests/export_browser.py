@@ -51,6 +51,7 @@ with sync_playwright() as p:
         for theme, ratio, chart, fmt, dimensions in [
             ('gallery', 'portrait', 'songs', 'png', [1200, 1600]),
             ('seasonal:summer', 'portrait', 'songs', 'png', [1200, 1600]),
+            ('seasonal:spring', 'portrait', 'songs', 'png', [1200, 1600]),
             ('editorial', 'wide', 'songs', 'jpeg', [1600, 900]),
             ('editorial', 'square', 'albums', 'png', [1600, 1600]),
         ]:
@@ -72,5 +73,5 @@ with sync_playwright() as p:
                 inspect(page, archive.read(name), positions[:3] if index == 3 else positions, [1600, 1600])
         assert '2 / 4' in page.locator('#page-info').inner_text()
         assert page.locator('#list-sort-toggle').get_attribute('aria-pressed') == 'true'
-        print(f'PASS {engine.name}: all cover pixels and scale, gallery/editorial/summer, three ratios, PNG/JPG, songs/albums, four-page ZIP, preserved page and sort mode', flush=True)
+        print(f'PASS {engine.name}: all cover pixels and scale, gallery/editorial/summer/spring, three ratios, PNG/JPG, songs/albums, four-page ZIP, preserved page and sort mode', flush=True)
         browser.close()

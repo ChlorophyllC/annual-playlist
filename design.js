@@ -296,7 +296,7 @@
       }
       const itemKey = albumMode ? `album:${item.id}` : `item:${item.id}:${item.position ?? rank}`;
       const rankNode = editable('span', 'poster-rank', String(rank).padStart(2, '0'), `${itemKey}:rank`, '排名文案');
-      if (artwork?.ornament) frame.append(artImage('theme-art-ornament', artwork.ornament(rank)));
+      if (artwork?.ornament) { const source = artwork.ornament(rank); if (source) frame.append(artImage('theme-art-ornament', source)); }
       (artwork?.layers || []).forEach(layer => ({card, slot, frame}[layer.parent] || frame).append(text('span', `theme-art-layer ${layer.className}`, '')));
       const rankInCaption = state.art === 'text' || artwork?.rankInCaption || framed;
       if (!rankInCaption) frame.append(rankNode);

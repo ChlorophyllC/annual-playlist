@@ -41,23 +41,36 @@ const THEMES = {
   // <img>/<span> nodes by design.js (not CSS backgrounds) so SnapDOM embeds
   // them in Safari, mobile and Edge exports.
   //   background: poster-wide image
-  //   frame(rank) / ornament(rank): per-card images inside the cover
+  //   frame(rank) / ornament(rank): per-card images inside the cover; return ''
+  //     to leave a card bare
   //   layers: empty styled spans, each appended to the `card`, cover `slot` or `frame`
   //   rankInCaption: move the rank from the cover into the caption
   spring: {
-    name: '春日新芽',
-    kicker: 'SOUNDS IN BLOOM',
-    description: '水彩花卉拼贴风格',
-    background: '#fbf8ee',
-    foreground: '#2a2a2a',
+    name: '春日标本册',
+    kicker: 'HERBARIUM OF SOUND',
+    description: '标本纸、卡纸衬底与打字机标签',
+    background: '#f6f2e6',
+    foreground: '#2b3327',
     artwork: {
-      background: 'materials/spring-bg.png',
-      frame: rank => `materials/frame-${[3, 7, 9][(rank - 1) % 3]}.png`,
-      ornament: rank => `materials/flower-${((rank - 1) % 15) + 1}.png`,
+      // A pressed flower on a few card corners only, so the covers stay clean.
+      ornament: rank => (rank % 6 === 1 ? `materials/spring-head-${[1, 3][((rank - 1) / 6) % 2]}.png` : ''),
       rankInCaption: true
     },
+    // The corner plants are sized by the poster's own custom properties, so
+    // each ratio can give them room.
+    decorations: [
+      {
+        type: 'image',
+        src: 'materials/spring-branch.png',
+        style: {top: 'var(--branch-top)', right: 'var(--branch-right)', width: 'var(--branch-w)', height: 'auto', transform: 'rotate(var(--branch-turn))', filter: 'drop-shadow(0 .3cqw .45cqw #2b33272e)', pointerEvents: 'none'}
+      },
+      {
+        type: 'image',
+        src: 'materials/spring-head-2.png',
+        style: {left: 'var(--bloom-left)', bottom: 'var(--bloom-bottom)', width: 'var(--bloom-w)', height: 'auto', transform: 'rotate(var(--bloom-turn))', filter: 'drop-shadow(0 .3cqw .45cqw #2b33272e)', pointerEvents: 'none'}
+      }
+    ],
 
-    decorations: [],
     availableFilters: ['vintage', 'grain']
   },
 
