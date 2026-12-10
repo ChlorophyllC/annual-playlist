@@ -155,6 +155,13 @@ def search_netease(query, chart_type):
     return {"results": results}
 
 class Handler(SimpleHTTPRequestHandler):
+    def end_headers(self):
+        # Local development only: make the browser revalidate every file, so a
+        # cached script can never be paired with a newer page.
+        if not self.path.startswith("/api/"):
+            self.send_header("Cache-Control", "no-cache")
+        super().end_headers()
+
     def do_GET(self):
         parsed = urllib.parse.urlsplit(self.path)
         if parsed.path != "/api/cover":
