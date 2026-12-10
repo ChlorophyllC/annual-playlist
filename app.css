@@ -1,6 +1,6 @@
 /* App chrome for the design studio.
-   Poster rendering (everything under .poster) lives in styles.css and must not
-   be restyled here: export rasterises that DOM with SnapDOM. */
+   Poster rendering (everything under .poster) lives in poster.css, which is
+   loaded after this file so poster rules win any specificity tie. */
 
 /* ---------- tokens ---------- */
 :root {
@@ -139,6 +139,7 @@ label { display: block; font-size: 12px; font-weight: 600; color: var(--ink-2); 
 .page-controls { display: flex; align-items: center; gap: 6px; }
 .page-controls span { white-space: nowrap; font-variant-numeric: tabular-nums; }
 .page-controls button { padding: 5px 11px; font-size: 15px; line-height: 1; }
+.page-controls button:disabled { opacity: .3; cursor: default; }
 .stage__canvas {
   padding: 20px;
   background: var(--canvas);
@@ -155,6 +156,8 @@ label { display: block; font-size: 12px; font-weight: 600; color: var(--ink-2); 
   font-size: 12px; color: var(--ink-3);
 }
 .sort-toolbar select { width: auto; padding: 7px 10px; font-size: 13px; }
+.sort-toolbar label { display: flex; align-items: center; gap: 6px; flex: none; }
+.sort-toolbar button { flex: none; }
 .sort-toolbar #sort-info { flex: 1; min-width: 0; }
 
 /* Export captures at a fixed preview width so the raster scale stays the same
@@ -206,6 +209,7 @@ html.is-capturing #poster-mount { width: 780px; }
 #export-downloads a { font-size: 13px; color: var(--accent); }
 
 /* theme picker */
+#theme-options { display: grid; gap: 8px; }
 .theme-choice {
   display: grid;
   grid-template-columns: 44px minmax(0, 1fr);
@@ -262,7 +266,9 @@ html.is-capturing #poster-mount { width: 780px; }
 .color-pickers { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin: 0; }
 .color-pickers label { display: grid; gap: 4px; }
 #pick-color { width: 100%; }
-.custom-design { display: grid; gap: 10px; margin-top: 6px; padding-top: 14px; border-top: 1px solid var(--line); }
+/* The free-form decoration editor is parked: it needs a redesign before it
+   comes back, so keep it out of the theme tab for now. */
+.custom-design { display: none !important; }
 .custom-text-add { display: flex; gap: 8px; }
 .custom-text-add input { flex: 1; }
 .custom-elements { display: grid; gap: 8px; }
@@ -295,6 +301,7 @@ html.is-capturing #poster-mount { width: 780px; }
 .library__actions { display: flex; gap: 8px; }
 .songs { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 10px; }
 .song {
+  position: relative;
   display: grid;
   grid-template-columns: auto 56px minmax(0, 1fr) auto;
   align-items: center;
@@ -311,9 +318,9 @@ html.is-capturing #poster-mount { width: 780px; }
 .song-name { font-size: 14px; font-weight: 700; }
 .artist { font-size: 13px; color: var(--ink-2); }
 .album { font-size: 12px; color: var(--ink-3); }
-.song .delete-action { padding: 6px 10px; font-size: 12px; background: var(--surface); color: var(--accent); border-color: var(--accent-soft); }
-.song .delete-action:hover:not(:disabled) { background: var(--accent-soft); color: #8f3a25; }
-.cover-tools { grid-column: 1 / -1; display: flex; align-items: center; gap: 6px; }
+.song .delete-action { padding: 5px 8px; font-size: 11px; background: #fff1ed; color: #983b27; border-color: var(--accent-soft); white-space: nowrap; }
+.song .delete-action:hover:not(:disabled) { background: #f7dcd3; color: #7d2f1f; }
+.cover-tools { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 6px; }
 .cover-file { display: none; }
 .cover-action {
   display: inline-block; flex: none;
@@ -326,6 +333,43 @@ html.is-capturing #poster-mount { width: 780px; }
 .cover-tools .cover-url { flex: 1; padding: 5px 9px; font-size: 12px; }
 .unmatched { border-color: #e7b8a9; }
 .unmatched .cover { display: grid; place-items: center; font-size: 18px; }
+
+/* rating */
+.rating-control { display: flex; align-items: center; gap: 10px; }
+.song .rating-control { grid-column: 1 / -1; padding: 4px 0 2px; }
+.star-slider {
+  display: flex; width: 132px; height: 28px;
+  font-size: 24px; line-height: 28px; letter-spacing: 1px;
+  cursor: ew-resize; touch-action: none; user-select: none;
+}
+.rating-star { display: inline-flex; align-items: center; justify-content: center; color: #d8d1c4; }
+.rating-star svg { display: block; width: 1em; height: 1em; }
+.rating-star svg path:first-child { fill: #d8d1c4; }
+.rating-star svg .rating-star-fill { fill: transparent; }
+.rating-star.is-full svg path:first-child { fill: #e3a72e; }
+.rating-star.is-full svg .rating-star-fill { fill: #e3a72e; }
+.rating-star.is-half svg .rating-star-fill { fill: #e3a72e; clip-path: inset(0 50% 0 0); }
+.rating-value { min-width: 48px; font-size: 12px; color: var(--ink-3); }
+.level-select { max-width: 180px; }
+
+/* sorting mode */
+.sorting-mode [data-sort-key] { position: relative; cursor: grab; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+.sorting-mode [data-sort-key] * { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+.sorting-mode [data-sort-key] img { -webkit-user-drag: none; }
+.sorting-mode .song { padding-right: 65px; }
+.chart-dragging, .chart-dragging * { cursor: grabbing !important; -webkit-user-select: none !important; user-select: none !important; }
+.card-sort-tools {
+  position: absolute; right: 3px; top: 3px; z-index: 5;
+  display: flex; align-items: center; gap: 5px;
+  padding: 3px;
+  background: #fffffff0; color: var(--ink);
+  border: 1px solid var(--line-2); border-radius: 5px;
+}
+.sort-check { margin: 0; width: 16px; height: 16px; accent-color: var(--accent); cursor: pointer; }
+.drag-handle { padding: 0 4px; font-size: 22px; line-height: 22px; cursor: grab; touch-action: none; }
+.sort-selected { outline: 3px solid var(--accent); outline-offset: 2px; }
+.drop-before { box-shadow: 0 -5px 0 #147d94 !important; }
+.drop-after { box-shadow: 0 5px 0 #147d94 !important; }
 
 /* ---------- dialog (add / import) ---------- */
 .dialog {
@@ -404,30 +448,12 @@ body:has(#welcome:not([hidden])) .mobile-actions { visibility: hidden; }
 .status { bottom: 24px; }
 .status.error { background: #983b27; }
 .undo-bar { bottom: 76px; display: flex; align-items: center; gap: 12px; background: var(--surface); color: var(--ink); border: 1px solid var(--line); }
-.undo-bar button { padding: 5px 12px; font-size: 12px; }
+.undo-bar button { padding: 5px 12px; font-size: 12px; background: var(--ink); color: #fff; border-color: transparent; }
 
 /* ---------- footer ---------- */
 .site-footer { max-width: 1400px; margin: 40px auto 0; padding: 20px; border-top: 1px solid var(--line); font-size: 12px; color: var(--ink-3); }
 .site-footer a { color: inherit; }
 .footer-support, .footer-privacy { display: block; margin-top: 6px; }
-
-/* ---------- overrides for app-chrome rules still living in styles.css ---------- */
-.app-bar { max-width: none; margin-bottom: 0; }
-#theme-options { grid-template-columns: 1fr; gap: 8px; }
-.theme-choice { margin-bottom: 0; }
-.theme-choice[aria-pressed=true] { outline: none; }
-.page-controls { margin-top: 0; justify-content: flex-start; gap: 6px; }
-.search-results { grid-template-columns: 1fr; }
-.export-button { margin-top: 0; }
-.song { position: relative; }
-.song .rating-control { grid-column: 1 / -1; padding: 4px 0 2px; }
-.cover-tools button.cover-action { padding: 5px 9px; font-size: 12px; background: var(--surface-2); color: var(--ink-2); border-color: var(--line-2); }
-.undo-bar button { background: var(--ink); color: #fff; border-color: transparent; }
-@media (max-width: 620px) {
-  .form-row { flex-direction: row; }
-  .sort-toolbar { flex-direction: row; align-items: center; }
-  .sort-toolbar label { width: auto; }
-}
 
 /* ---------- mobile ---------- */
 .mobile-actions { display: none; }

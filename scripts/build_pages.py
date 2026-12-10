@@ -4,7 +4,7 @@ import shutil
 root = Path(__file__).resolve().parent.parent
 out = root / 'dist'
 out.mkdir(exist_ok=True)
-files = ['index.html','styles.css','app.css','assets.js','themes.js','albums.js','sorting.js','design.js','app.js','export.js','text-export.js','manual.js','project.js','sample-playlist.json','LEGAL.md','LICENSE','README.md']
+files = ['index.html','app.css','poster.css','assets.js','themes.js','albums.js','sorting.js','design.js','app.js','export.js','text-export.js','manual.js','project.js','sample-playlist.json','LEGAL.md','LICENSE','README.md']
 for name in files:
     shutil.copyfile(root / name, out / name)
 materials = root / 'materials'
