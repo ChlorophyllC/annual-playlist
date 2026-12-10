@@ -10,7 +10,7 @@ function moveChartSelection(keys, selected, target, after) {
   const moving = keys.filter(key => selected.has(key));
   const remaining = keys.filter(key => !selected.has(key));
   remaining.splice(remaining.indexOf(target) + (after ? 1 : 0), 0, ...moving);
-  return remaining;
+  return remaining.every((key, index) => key === keys[index]) ? keys : remaining;
 }
 
 // Pointer events work with mouse and with the explicit touch drag handle.
@@ -18,15 +18,38 @@ function installChartDrag({active, selection, select, move}) {
   let drag = null;
   let suppressClick = false;
   let scrollFrame = null;
-  const clearMarks = () => document.querySelectorAll('.drop-before,.drop-after').forEach(node => node.classList.remove('drop-before', 'drop-after'));
+  let line = null;
+  const clearMarks = () => { if (line) line.hidden = true; };
+  function markTarget(card, after) {
+    const host = card.parentElement;
+    const rect = card.getBoundingClientRect(), hostRect = host.getBoundingClientRect();
+    const gap = parseFloat(getComputedStyle(host).rowGap) || 0;
+    if (!line) { line = document.createElement('div'); line.className = 'drop-line'; line.setAttribute('aria-hidden', 'true'); }
+    if (line.parentElement !== host) host.append(line);
+    line.hidden = false;
+    line.style.top = `${(after ? rect.bottom + gap / 2 : rect.top - gap / 2) - hostRect.top}px`;
+  }
   function findTarget(x, y) {
     const card = document.elementFromPoint(x, y)?.closest('[data-sort-key]');
     clearMarks();
-    if (!card || selection().has(card.dataset.sortKey)) return null;
+    if (!card) return null;
+    const picked = selection();
+    const cards = [...card.parentElement.children].filter(node => node.dataset?.sortKey);
     const rect = card.getBoundingClientRect();
-    const after = y > rect.top + rect.height / 2;
-    card.classList.add(after ? 'drop-after' : 'drop-before');
-    return {key: card.dataset.sortKey, after};
+    let target = card, after = y > rect.top + rect.height / 2;
+    if (picked.has(card.dataset.sortKey)) {
+      // Over the dragged group the mark snaps to the nearest row outside it, so
+      // the indicator shows where the group sits instead of disappearing.
+      const index = cards.indexOf(card);
+      const before = cards.slice(0, index).reverse().find(node => !picked.has(node.dataset.sortKey));
+      const next = cards.slice(index + 1).find(node => !picked.has(node.dataset.sortKey));
+      if (after) { if (next) { target = next; after = false; } else if (before) { target = before; after = true; } else return null; }
+      else if (before) { target = before; after = true; }
+      else if (next) { target = next; after = false; }
+      else return null;
+    }
+    markTarget(target, after);
+    return {key: target.dataset.sortKey, after};
   }
   function autoScroll() {
     if (!drag?.started) return;

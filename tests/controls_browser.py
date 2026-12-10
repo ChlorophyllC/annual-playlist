@@ -64,6 +64,37 @@ with sync_playwright() as p:
         page.locator('#songs .song .sort-step').nth(1).click()
         page.wait_for_function("document.querySelector('#songs .song .song-name').textContent === %s" % json.dumps(before[1]))
 
+        # Dragging keeps a full-width mark on screen and never reorders on a
+        # drop that would not change anything.
+        rows = page.locator('#songs .song')
+        def drag(x1, y1, x2, y2):
+            page.mouse.move(x1, y1); page.mouse.down()
+            page.mouse.move(x1 + 8, y1 + 8, steps=3)
+            page.mouse.move(x2, y2, steps=6); page.wait_for_timeout(120)
+        def mark():
+            return page.evaluate("""() => {
+              const line = document.querySelector('.drop-line');
+              if (!line || line.hidden) return null;
+              return {host: line.parentElement.className, width: Math.round(line.getBoundingClientRect().width), hostWidth: Math.round(line.parentElement.getBoundingClientRect().width)};
+            }""")
+        third, fifth = rows.nth(2).bounding_box(), rows.nth(4).bounding_box()
+        drag(third['x'] + 200, third['y'] + third['height'] / 2, fifth['x'] + 200, fifth['y'] + 4)
+        single = mark()
+        assert single and single['host'] == 'songs' and abs(single['width'] - single['hostWidth']) <= 1, single
+        page.mouse.up(); page.wait_for_timeout(250)
+        moved = names(page)
+        assert moved[2] == before[3] and moved[3] == before[2], moved[:5]
+        third, second = rows.nth(2).bounding_box(), rows.nth(1).bounding_box()
+        drag(third['x'] + 200, third['y'] + third['height'] / 2, second['x'] + 200, second['y'] + second['height'] - 4)
+        page.mouse.up(); page.wait_for_timeout(250)
+        assert names(page) == moved
+        rows.nth(0).locator('.sort-check').click(); rows.nth(1).locator('.sort-check').click()
+        page.wait_for_timeout(120)
+        first = rows.nth(0).bounding_box()
+        drag(first['x'] + 200, first['y'] + first['height'] / 2, first['x'] + 200, first['y'] + first['height'] - 4)
+        assert mark() is not None
+        page.mouse.up(); page.wait_for_timeout(250)
+
         # The filter hides rows and Enter jumps to the first match.
         page.locator('#list-browse').click()
         target = names(page)[7]
