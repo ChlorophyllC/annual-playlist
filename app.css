@@ -548,9 +548,50 @@ html.is-capturing #poster-mount { width: 780px; }
 .sorting-mode .row-tools,
 .sorting-mode .cover-hint { display: none; }
 .chart-dragging, .chart-dragging * { cursor: grabbing !important; -webkit-user-select: none !important; user-select: none !important; }
-.card-sort-tools { grid-column: 4; display: flex; align-items: center; gap: 4px; }
-.sort-check { margin: 0; width: 16px; height: 16px; accent-color: var(--accent); cursor: pointer; }
-.drag-handle { padding: 0 4px; font-size: 20px; line-height: 20px; cursor: grab; touch-action: none; color: var(--ink-2); }
+.card-sort-tools { display: flex; align-items: center; gap: 6px; }
+.song .card-sort-tools { grid-column: 4; }
+/* On the poster the same controls float over the artwork, so they borrow the
+   poster's own paper and ink and sit like the rank label does. */
+.poster-item .card-sort-tools {
+  position: absolute; right: 4px; top: 4px; z-index: 5;
+  gap: 3px; padding: 3px 5px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--paper) 92%, transparent);
+  color: var(--ink);
+  box-shadow: 0 1px 3px #00000040;
+  backdrop-filter: blur(6px);
+}
+input[type=checkbox].sort-check {
+  -webkit-appearance: none; appearance: none;
+  margin: 0; padding: 0; width: 14px; height: 14px;
+  display: grid; place-items: center;
+  border: 1.5px solid currentColor; border-radius: 4px;
+  background: none; color: inherit; opacity: .45;
+  cursor: pointer;
+}
+input[type=checkbox].sort-check:hover,
+input[type=checkbox].sort-check:focus-visible { opacity: 1; }
+input[type=checkbox].sort-check:checked { opacity: 1; background: currentColor; }
+input[type=checkbox].sort-check:checked::after {
+  content: ''; width: 3px; height: 6.5px; margin-top: -1.5px;
+  border: solid var(--check-ink); border-width: 0 1.6px 1.6px 0;
+  transform: rotate(45deg);
+}
+.song input[type=checkbox].sort-check { --check-ink: var(--surface); color: var(--ink-2); }
+.poster-item input[type=checkbox].sort-check { --check-ink: var(--paper); width: 12px; height: 12px; border-radius: 50%; }
+.drag-handle {
+  display: grid; place-items: center;
+  width: 22px; height: 22px;
+  border-radius: 5px;
+  color: inherit; opacity: .7;
+  cursor: grab; touch-action: none;
+}
+.drag-handle svg { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; }
+.song .drag-handle { color: var(--ink-3); }
+.drag-handle:hover { opacity: 1; }
+.song .drag-handle:hover { color: var(--ink); background: var(--surface-2); }
+/* Sort controls are chrome, never part of an exported image. */
+html.is-capturing .card-sort-tools { display: none; }
 .sort-selected { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: var(--radius-s); }
 .drop-before { box-shadow: 0 -3px 0 var(--accent) !important; }
 .drop-after { box-shadow: 0 3px 0 var(--accent) !important; }

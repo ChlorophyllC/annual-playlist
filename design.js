@@ -205,7 +205,7 @@
       const name = item.name || `未匹配歌曲 ${item.id}`;
       caption.append(editable('div', 'poster-song', name, `${itemKey}:name`, albumMode ? '专辑名' : '歌名'), editable('div', 'poster-artist', (item.artists || []).map(a => a.name).join(' / ') || '待补全', `${itemKey}:artist`, '音乐人'));
       slot.append(frame);
-      card.title = `${rank}. ${name}${albumMode ? ` · 歌单内 ${item.tracks.length} 首：${item.tracks.map(track => track.name).join(' / ')}` : ''}`; card.append(slot, caption); decorateSortCard(card, item, rank); grid.append(card);
+      card.title = `${rank}. ${name}${albumMode ? ` · 歌单内 ${item.tracks.length} 首：${item.tracks.map(track => track.name).join(' / ')}` : ''}`; card.append(slot, caption); decorateSortCard(card, item, rank, frame); grid.append(card);
     });
     const footer = text('div', 'poster-footer', '');
     footer.append(editable('span', '', 'SELECTED WITH LOVE', 'footer', '页脚'), editable('span', '', `${String(page + 1).padStart(2, '0')} / ${String(pages).padStart(2, '0')}`, `page:${page}`, '当前页码文案'));
@@ -246,7 +246,7 @@
       if (checkbox) checkbox.checked = checked;
     });
   }
-  function decorateSortCard(card, item, rank) {
+  function decorateSortCard(card, item, rank, host = card) {
     if (!sorting) return;
     const itemKey = chartItemKey(item, state.chartType);
     card.dataset.sortKey = itemKey;
@@ -260,8 +260,9 @@
       if (checkbox.checked) next.add(itemKey); else next.delete(itemKey);
       updateSelection(next);
     });
-    const handle = text('span', 'drag-handle', '⠿'); handle.title = '拖动排序';
-    tools.append(checkbox, handle); card.append(tools);
+    const handle = text('span', 'drag-handle', ''); handle.title = '拖动排序';
+    handle.append(icon('M6 4h.01M6 8h.01M6 12h.01M10 4h.01M10 8h.01M10 12h.01'));
+    tools.append(checkbox, handle); host.append(tools);
   }
   function renderList(items, albumMode) {
     $('result').hidden = false;
