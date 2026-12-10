@@ -30,8 +30,9 @@ function installChartDrag({active, selection, select, move}) {
   }
   function autoScroll() {
     if (!drag?.started) return;
-    const speed = drag.y < 70 ? -14 : drag.y > innerHeight - 70 ? 14 : 0;
-    if (speed) { window.scrollBy(0, speed); drag.target = findTarget(drag.x, drag.y); }
+    const box = drag.scroller === document.scrollingElement ? {top: 0, bottom: innerHeight} : drag.scroller.getBoundingClientRect();
+    const speed = drag.y < box.top + 70 ? -14 : drag.y > box.bottom - 70 ? 14 : 0;
+    if (speed) { drag.scroller.scrollBy(0, speed); drag.target = findTarget(drag.x, drag.y); }
     scrollFrame = requestAnimationFrame(autoScroll);
   }
   document.addEventListener('pointerdown', event => {
@@ -41,7 +42,10 @@ function installChartDrag({active, selection, select, move}) {
     // Cancel native text selection before the drag threshold is reached.
     event.preventDefault();
     window.getSelection()?.removeAllRanges();
-    drag = {key: card.dataset.sortKey, x: event.clientX, y: event.clientY, startX: event.clientX, startY: event.clientY, id: event.pointerId};
+    // The list scrolls inside its own pane on wide screens.
+    const pane = card.closest('.library__scroll');
+    const scroller = pane && /auto|scroll/.test(getComputedStyle(pane).overflowY) ? pane : document.scrollingElement;
+    drag = {key: card.dataset.sortKey, x: event.clientX, y: event.clientY, startX: event.clientX, startY: event.clientY, id: event.pointerId, scroller};
   }, {passive: false});
   document.addEventListener('selectstart', event => {
     const target = event.target.nodeType === 1 ? event.target : event.target.parentElement;

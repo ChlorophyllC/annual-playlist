@@ -3,9 +3,9 @@
 
 // Theme definitions for the theme picker UI
 const PLAYLIST_THEMES = [
-  {id: 'gallery', name: '封面画廊', badge: '🖼️', caption: '经典画廊风格'},
-  {id: 'editorial', name: '出版物', badge: '📰', caption: '杂志编辑风格'},
-  {id: 'seasonal', name: '季节主题', badge: '🌸', caption: '春夏秋冬'}
+  {id: 'gallery', name: '封面画廊', caption: '经典画廊风格'},
+  {id: 'editorial', name: '出版物', caption: '杂志编辑风格'},
+  {id: 'seasonal', name: '季节主题', caption: '春夏秋冬'}
 ];
 
 // Seasons shown under the seasonal theme picker, in display order.

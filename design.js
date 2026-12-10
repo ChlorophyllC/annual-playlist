@@ -305,7 +305,8 @@
           showStatus(`已删除${albumMode ? '专辑' : '歌曲'}「${item.name || item.id}」`);
         } catch (error) { remove.disabled = false; showStatus(error.message || '删除失败', true); }
       });
-      card.append(image, info, remove, coverTools);
+      coverTools.append(remove);
+      card.append(image, info, coverTools);
       if (state.ratingEnabled) card.append(ratingControl(item, albumMode));
       decorateSortCard(card, item, index + 1); return card;
     });
@@ -371,7 +372,12 @@
   themes.forEach(theme => {
     const button = text('button', `theme-choice theme-choice--${theme.id}`, '');
     button.type = 'button'; button.dataset.theme = theme.id;
-    button.append(text('span', 'theme-swatch', theme.badge), text('strong', '', theme.name), text('small', '', theme.caption));
+    // A miniature of the poster this theme produces, instead of an emoji badge.
+    const swatch = text('span', 'theme-swatch', '');
+    const swatchGrid = text('span', 'theme-swatch__grid', '');
+    for (let index = 0; index < 6; index++) swatchGrid.append(text('span', 'theme-swatch__cell', ''));
+    swatch.append(text('span', 'theme-swatch__title', ''), swatchGrid);
+    button.append(swatch, text('strong', '', theme.name), text('small', '', theme.caption));
     button.addEventListener('click', () => { state.theme = theme.id; save(); render(); });
     $('theme-options').append(button);
   });
