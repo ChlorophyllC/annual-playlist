@@ -159,16 +159,6 @@ label { display: block; font-size: 12px; font-weight: 600; color: var(--ink-2); 
   margin-inline: auto;
   container-type: inline-size;
 }
-.sort-toolbar {
-  display: flex; align-items: center; flex-wrap: wrap; gap: 10px;
-  margin-top: 12px;
-  font-size: 12px; color: var(--ink-3);
-}
-.sort-toolbar select { width: auto; padding: 7px 10px; font-size: 13px; }
-.sort-toolbar label { display: flex; align-items: center; gap: 6px; flex: none; }
-.sort-toolbar button { flex: none; }
-.sort-toolbar #sort-info { flex: 1; min-width: 0; }
-
 /* Export captures at a fixed preview width so the raster scale stays the same
    on every screen size. */
 html.is-capturing { overflow: hidden; }
@@ -305,9 +295,12 @@ html.is-capturing #poster-mount { width: 780px; }
 
 /* ---------- library (song list) ---------- */
 .library { grid-area: library; padding-top: 4px; min-width: 0; }
-.library__head { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 12px; margin-bottom: 14px; }
+.library__head { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 12px; margin-bottom: 6px; }
 .library__head h2 { font-size: 20px; letter-spacing: -.02em; }
-.library__actions { display: flex; gap: 8px; }
+.library__actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.library__sort { display: flex; align-items: center; gap: 6px; font-weight: 400; }
+.library__sort select { width: auto; padding: 7px 10px; font-size: 13px; }
+#sort-info { margin-bottom: 14px; }
 .songs { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 10px; }
 .song {
   position: relative;
@@ -405,6 +398,7 @@ html.is-capturing #poster-mount { width: 780px; }
 .dialog__tabs button[aria-selected=true] { color: var(--ink); border-bottom-color: var(--accent); }
 .dialog__status { padding: 10px 20px 0; min-height: 18px; }
 .dialog__status:empty { display: none; }
+.dialog__status.is-error { color: var(--danger); }
 .dialog__body { padding: 16px 20px 20px; overflow-y: auto; max-height: calc(100vh - 190px); }
 .dialog-section { display: grid; gap: 10px; }
 .form-row { display: flex; gap: 8px; align-items: center; }
@@ -454,10 +448,16 @@ body:has(#welcome:not([hidden])) .mobile-actions { visibility: hidden; }
   font-size: 13px;
   box-shadow: var(--shadow-m);
 }
-.status { bottom: 24px; }
+.status { bottom: 24px; display: flex; align-items: center; gap: 12px; }
 .status.error { background: var(--danger); }
+.status button { flex: none; padding: 2px 6px; font-size: 15px; line-height: 1; background: none; color: inherit; opacity: .7; }
+.status button:hover:not(:disabled) { background: none; opacity: 1; }
 .undo-bar { bottom: 76px; display: flex; align-items: center; gap: 12px; background: var(--surface); color: var(--ink); border: 1px solid var(--line); }
 .undo-bar button { padding: 5px 12px; font-size: 12px; background: var(--ink); color: #fff; border-color: transparent; }
+
+/* A control that started a long action shows the progress in its own label. */
+.is-busy { cursor: progress; }
+label.is-busy { pointer-events: none; opacity: .6; }
 
 /* ---------- footer ---------- */
 .site-footer { max-width: 1400px; margin: 40px auto 0; padding: 20px; border-top: 1px solid var(--line); font-size: 12px; color: var(--ink-3); }
@@ -483,7 +483,6 @@ body:has(#welcome:not([hidden])) .mobile-actions { visibility: hidden; }
     border-bottom: 1px solid var(--line);
   }
   .stage__canvas { padding: 10px; border-radius: var(--radius-m); }
-  .sort-toolbar { margin: 12px 0 4px; }
   .panel { position: static; height: auto; margin-top: 12px; }
   .panel__body { overflow: visible; }
 }

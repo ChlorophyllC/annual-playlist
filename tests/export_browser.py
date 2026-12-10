@@ -64,13 +64,13 @@ with sync_playwright() as p:
             }''')
             with page.expect_download(timeout=30000) as download: page.locator(reveal('#export-button')).click()
             inspect(page, open(download.value.path(), 'rb').read(), positions, dimensions)
-        page.select_option(reveal('#export-scope'), 'all'); page.locator('#page-next').click(); page.locator('#sort-toggle').click()
+        page.select_option(reveal('#export-scope'), 'all'); page.locator('#page-next').click(); page.locator('#list-sort-toggle').click()
         with page.expect_download(timeout=30000) as download: page.locator(reveal('#export-button')).click()
         with zipfile.ZipFile(download.value.path()) as archive:
             assert len(archive.namelist()) == 4 and archive.testzip() is None
             for index, name in enumerate(archive.namelist()):
                 inspect(page, archive.read(name), positions[:3] if index == 3 else positions, [1600, 1600])
         assert '2 / 4' in page.locator('#page-info').inner_text()
-        assert page.locator('#sort-toggle').get_attribute('aria-pressed') == 'true'
+        assert page.locator('#list-sort-toggle').get_attribute('aria-pressed') == 'true'
         print(f'PASS {engine.name}: all cover pixels and scale, gallery/editorial/summer, three ratios, PNG/JPG, songs/albums, four-page ZIP, preserved page and sort mode', flush=True)
         browser.close()

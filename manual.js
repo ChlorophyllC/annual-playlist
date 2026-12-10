@@ -1,5 +1,5 @@
 (() => {
-  const $=id=>document.getElementById(id), status=$('manual-status');
+  const $=id=>document.getElementById(id);
   function jsonp(url) {
     return new Promise((resolve,reject)=>{
       const name='musicSearch'+crypto.randomUUID().replaceAll('-','');const script=document.createElement('script');
@@ -14,19 +14,19 @@
     if(existing.playlist?.items.length&&!confirm('新建会替换当前草稿。已下载工程文件备份，继续新建？'))return;
     const title=$('new-title').value.trim()||'我的音乐榜单';
     await window.loadProjectState({playlist:{playlist:{id:'manual:'+crypto.randomUUID(),name:title,count:0},items:[],sourceCount:0},design:{...existing.design,chartType:$('new-type').value,title}});
-    status.textContent='空白榜单已创建，搜索或自行填写作品即可开始。';
     $('add-dialog').close();
+    showStatus('空白榜单已创建，搜索或自行填写作品即可开始。');
   });
   async function add(entry, image) {
     if(!window.getProjectState().playlist)throw new Error('请先新建榜单');
     if(image){entry.album.cover=image;entry.album.sourceCover=image;}
     await window.addChartItem(entry);
-    status.textContent=image?'作品已加入并保存；在线封面使用来源链接加载。':'作品已加入并保存。';
+    showStatus(image?'作品已加入并保存；在线封面使用来源链接加载。':'作品已加入并保存。');
   }
   $('search-form').addEventListener('submit',async event=>{
     event.preventDefault();const query=$('search-query').value.trim();if(!query)return;
     const type=$('chart-type').value, provider=$('search-provider').value;
-    const searchButton=event.target.querySelector('button');searchButton.disabled=true;status.textContent='正在搜索…';
+    const searchButton=$('search-submit');setBusy(searchButton,'搜索中…');
     const resultsNode=$('search-results'); resultsNode.replaceChildren();
     for(let index=0;index<6;index++){const skeleton=document.createElement('div');skeleton.className='search-item search-skeleton';skeleton.setAttribute('aria-hidden','true');skeleton.innerHTML='<span></span><span></span><span></span>';resultsNode.append(skeleton);}
     try{
@@ -39,16 +39,16 @@
         const response=await jsonp('https://itunes.apple.com/search?'+new URLSearchParams({term:query,entity:type==='albums'?'album':'song',limit:'18',country:'US'}));
         entries=response.results.map(item=>({id:'apple:'+(type==='albums'?item.collectionId:item.trackId),name:type==='albums'?item.collectionName:item.trackName,artist:item.artistName,album:item.collectionName,albumId:'apple:'+item.collectionId,cover:(item.artworkUrl100||'').replace('100x100','600x600'),url:item.collectionViewUrl||item.trackViewUrl,source:'Apple / iTunes'}));
       }
-      status.textContent=entries.length?`找到 ${entries.length} 个结果，选择正确版本加入榜单。`:'没有找到结果，可以换个关键词或自行填写。';
+      showStatus(entries.length?`找到 ${entries.length} 个结果，选择正确版本加入榜单。`:'没有找到结果，可以换个关键词或自行填写。');
       resultsNode.replaceChildren();
       entries.forEach(item=>{
         const card=document.createElement('article');card.className='search-item';const image=new Image();image.alt=item.name;image.referrerPolicy='no-referrer';if(item.cover)image.src=item.cover;
         const title=document.createElement('strong');title.textContent=item.name;const artist=document.createElement('span');artist.textContent=item.artist;
         const album=document.createElement('small');album.textContent=item.album||'';const button=document.createElement('button');button.textContent='加入榜单';
-        button.addEventListener('click',async()=>{button.disabled=true;try{const uid=item.id||'manual:'+crypto.randomUUID();await add({id:uid,kind:type==='albums'?'album':'song',matched:true,name:item.name,artists:[{name:item.artist}],album:{id:item.albumId||uid,name:item.album||item.name,cover:'',artists:type==='albums'?[{name:item.artist}]:[]},source:item.source,url:item.url},item.cover);button.textContent='已加入';}catch(error){status.textContent=error.message;button.disabled=false;}});
+        button.addEventListener('click',async()=>{setBusy(button,'加入中…');try{const uid=item.id||'manual:'+crypto.randomUUID();await add({id:uid,kind:type==='albums'?'album':'song',matched:true,name:item.name,artists:[{name:item.artist}],album:{id:item.albumId||uid,name:item.album||item.name,cover:'',artists:type==='albums'?[{name:item.artist}]:[]},source:item.source,url:item.url},item.cover);button.classList.remove('is-busy');button.textContent='已加入';button.disabled=true;}catch(error){clearBusy(button);showStatus(error.message,true);}});
         card.append(image,title,artist,album,button);$('search-results').append(card);
       });
-    }catch(error){resultsNode.replaceChildren();status.textContent=error.message;}finally{searchButton.disabled=false;}
+    }catch(error){resultsNode.replaceChildren();showStatus(error.message,true);}finally{clearBusy(searchButton);}
   });
   document.querySelectorAll('.provider-switch [data-provider]').forEach(button=>button.addEventListener('click',()=>{
     $('search-provider').value=button.dataset.provider;
@@ -58,19 +58,19 @@
     event.preventDefault();const name=$('manual-name').value.trim();if(!name)return;
     const type=$('chart-type').value,artist=$('manual-artist').value.trim(),album=$('manual-album').value.trim();
     const id='manual:'+crypto.randomUUID();const file=$('manual-cover').files?.[0];
-    const button=event.target.querySelector('button');button.disabled=true;
+    const button=event.target.querySelector('button');setBusy(button,'正在加入…');
     try{
       const cover=file?await ChartAssets.normalize(file):'';
       await window.addChartItem({id,kind:type==='albums'?'album':'song',matched:true,name,artists:artist?[{name:artist}]:[],album:{id:type==='albums'||album?id:null,name:type==='albums'?name:album,cover,artists:type==='albums'&&artist?[{name:artist}]:[]},source:'用户填写'});
-      event.target.reset();status.textContent='已加入当前榜单并保存。';$('add-dialog').close();
-    }catch(error){status.textContent=error.message;}finally{button.disabled=false;}
+      event.target.reset();$('add-dialog').close();showStatus('已加入当前榜单并保存。');
+    }catch(error){showStatus(error.message,true);}finally{clearBusy(button);}
   });
   $('batch-import-button').addEventListener('click', async () => {
     const lines = $('batch-text').value.split(/\r?\n/).map(line => line.trim()).filter(Boolean);
-    if (!lines.length) { status.textContent = '请先粘贴歌单文本。'; return; }
-    const button = $('batch-import-button'); button.disabled = true; const type = $('chart-type').value; let added = 0; const missing = [];
+    if (!lines.length) { showStatus('请先粘贴歌单文本。', true); return; }
+    const button = $('batch-import-button'); const type = $('chart-type').value; let added = 0; const missing = [];
     for (const [index, line] of lines.entries()) {
-      status.textContent = `正在匹配第 ${index + 1} / ${lines.length} 行…`;
+      setBusy(button, `匹配 ${index + 1} / ${lines.length}…`);
       const parts = line.split(/\s+[-—|｜]\s+/);
       const query = parts.join(' ');
       try {
@@ -82,6 +82,7 @@
         added++;
       } catch (_) { missing.push(line); }
     }
-    status.textContent = `已加入 ${added} 行。${missing.length ? `未匹配 ${missing.length} 行，可单独搜索或手动填写。` : ''}`; button.disabled = false;
+    clearBusy(button);
+    showStatus(`已加入 ${added} 行。${missing.length ? `未匹配 ${missing.length} 行，可单独搜索或手动填写。` : ''}`);
   });
 })();

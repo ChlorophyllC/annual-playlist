@@ -1,8 +1,8 @@
 (() => {
   const button = document.getElementById('export-button');
-  const status = document.getElementById('export-status');
   const downloads = document.getElementById('export-downloads');
   let downloadURL;
+  let running = false;
 
   // Only cover URLs are needed ahead of capture, to prefetch art through
   // ChartAssets (covers may be cross-origin and need CORS-safe copies).
@@ -93,10 +93,13 @@
     return new Blob([...parts, ...directory, end], {type: 'application/zip'});
   }
 
-  button.addEventListener('click', async () => {
-    if (button.disabled) return;
-    button.disabled = true; downloads.replaceChildren();
-    status.textContent = '正在准备海报…';
+  // Every export entry point (panel button, app bar, mobile bar) runs this with
+  // its own button as the trigger, so progress stays visible wherever the user
+  // started from and the result is reported once.
+  async function runExport(trigger = button) {
+    if (running) return;
+    running = true; downloads.replaceChildren();
+    setBusy(trigger, '正在导出…');
     // Capture at a fixed preview width so the raster scale does not depend on
     // the screen size (app.css pins #poster-mount to 780px while capturing).
     document.documentElement.classList.add('is-capturing');
@@ -115,7 +118,7 @@
           const url = urls[next++];
           try { covers.set(url, await ChartAssets.cover(url)); }
           catch (_) { /* Keep a visible empty cover frame and report it after export. */ }
-          status.textContent = `正在准备封面 ${++completed} / ${urls.length}…`;
+          setBusy(trigger, `封面 ${++completed} / ${urls.length}…`);
         }
       }));
       const failed = coverResults.find(result => result.status === 'rejected');
@@ -124,7 +127,7 @@
       const files = [];
       const originalPage = window.getPosterPage();
       for (const page of snapshots) {
-        status.textContent = `正在生成第 ${page.page} 页…`;
+        setBusy(trigger, `第 ${page.page} / ${snapshots.length} 页…`);
         if (all) {
           window.setPosterPage(page.page - 1);
           await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
@@ -140,12 +143,15 @@
       downloadURL = URL.createObjectURL(blob);
       const link = document.createElement('a'); link.href = downloadURL;
       link.download = all ? `${safeTitle}.zip` : files[0].name; link.textContent = '再次下载'; downloads.append(link); link.click();
-      status.textContent = `已生成 ${files.length} 张图片，长边 ${longEdge} px。${urls.length > covers.size ? ` ${urls.length - covers.size} 张封面未取得，已保留空位。` : ''}`;
+      showStatus(`已生成 ${files.length} 张图片，长边 ${longEdge} px。${urls.length > covers.size ? ` ${urls.length - covers.size} 张封面未取得，已保留空位。` : ''}`);
     } catch (error) {
-      status.textContent = `导出失败：${error.message || '请重试'}`;
+      showStatus(`导出失败：${error.message || '请重试'}`, true);
     } finally {
       document.documentElement.classList.remove('is-capturing');
-      button.disabled = false;
+      clearBusy(trigger);
+      running = false;
     }
-  });
+  }
+  window.runExport = runExport;
+  button.addEventListener('click', () => runExport(button));
 })();

@@ -21,7 +21,7 @@
   const text = (tag, className, content) => { const node = document.createElement(tag); node.className = className; node.textContent = content; return node; };
   // Theme material as a decorative, synchronously decoded image node.
   const artImage = (className, src) => { const image = new Image(); image.className = `theme-art ${className}`; image.alt = ''; image.decoding = 'sync'; image.draggable = false; image.src = src; return image; };
-  function save() { try { localStorage.setItem(key, JSON.stringify(state)); } catch (_) { document.getElementById('project-status').textContent = '本地保存失败，请下载工程文件备份'; } }
+  function save() { try { localStorage.setItem(key, JSON.stringify(state)); } catch (_) { showStatus('本地保存失败，请下载工程文件备份', true); } }
   function editKey() { return String(data.playlist.id) + (state.chartType === 'albums' ? ':albums' : ''); }
   function edits() {
     const id = editKey();
@@ -134,8 +134,6 @@
     const items = applyChartOrder(chart.items, state.orders[editKey()] || [], state.chartType);
     currentItems = items;
     document.body.classList.toggle('sorting-mode', sorting);
-    $('sort-toggle').textContent = sorting ? '完成排序' : '开始排序';
-    $('sort-toggle').setAttribute('aria-pressed', String(sorting));
     $('list-sort-toggle').textContent = sorting ? '完成排序' : '开始排序';
     $('list-sort-toggle').setAttribute('aria-pressed', String(sorting));
     $('sort-info').textContent = sorting ? '勾选可多选；拖动卡片或把手，按标线放下。修改即时保存。' : '普通模式 · 可编辑和复制文字';
@@ -318,7 +316,7 @@
       if (missing.length) $('songs').append(text('p', 'hint', `未纳入：${missing.map(item => item.name || item.id).join('、')}`));
     }
   }
-  for (const id of ['sort-toggle', 'list-sort-toggle']) $(id).addEventListener('click', () => { sorting = !sorting; selected.clear(); render(); });
+  $('list-sort-toggle').addEventListener('click', () => { sorting = !sorting; selected.clear(); render(); });
   $('rating-enabled').checked = state.ratingEnabled;
   $('rating-mode').value = state.ratingMode;
   $('rating-levels').value = state.ratingLevels;
@@ -349,7 +347,7 @@
         return collator.compare(av, bv) || original.get(chartItemKey(a, state.chartType)) - original.get(chartItemKey(b, state.chartType));
       });
     }
-    state.orders[editKey()] = ordered.map(item => chartItemKey(item, state.chartType)); selected.clear(); page = 0; save(); render(); $('sort-info').textContent = '排序已应用，可继续手动拖拽调整。';
+    state.orders[editKey()] = ordered.map(item => chartItemKey(item, state.chartType)); selected.clear(); page = 0; save(); render(); showStatus('排序已应用，可继续手动拖拽调整。');
   }
   $('sort-method').addEventListener('change', applySort);
   installChartDrag({

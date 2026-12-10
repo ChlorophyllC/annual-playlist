@@ -40,7 +40,6 @@
         <div class="stage__bar">
           <span id="preview-source" class="stage__source">正在准备样稿…</span>
           <div class="stage__tools">
-            <button id="sort-toggle" type="button" aria-pressed="false">开始排序</button>
             <div class="page-controls">
               <button id="page-prev" class="ghost" type="button" aria-label="上一页">‹</button>
               <span id="page-info" aria-live="polite"></span>
@@ -51,11 +50,6 @@
         <div class="stage__canvas">
           <div id="poster-mount"></div>
         </div>
-      </div>
-      <div class="sort-toolbar">
-        <label for="sort-method">排序方式</label>
-        <select id="sort-method"><option value="manual">手动顺序</option><option value="rating-desc">评分从高到低</option><option value="rating-asc">评分从低到高</option><option value="artist">歌手首字母</option><option value="title">歌曲首字母</option></select>
-        <span id="sort-info" aria-live="polite"></span>
       </div>
     </div>
 
@@ -136,7 +130,6 @@
           <label for="export-art">画面内容</label>
           <select id="export-art"><option value="covers">封面与文字</option><option value="text">纯文字 · 保留主题</option></select>
           <button id="export-button" class="export-button primary" type="button">导出图片 ↓</button>
-          <p id="export-status" class="hint" role="status" aria-live="polite"></p>
           <div id="export-downloads"></div>
 
           <hr class="export-divider">
@@ -144,12 +137,10 @@
           <button id="project-export" class="export-button ghost" type="button">下载工程文件 ↓</button>
           <label class="project-import-label" for="project-import">导入工程 ZIP</label>
           <input id="project-import" type="file" accept="application/zip,.zip">
-          <p id="project-status" class="hint" role="status"></p>
 
           <hr class="export-divider">
           <h3 class="panel-heading">纯文本</h3>
           <button id="text-export-button" class="export-button ghost" type="button">保存纯文字版 ↓</button>
-          <p id="text-export-status" class="hint" role="status"></p>
         </section>
       </div>
     </aside>
@@ -161,17 +152,19 @@
           <p id="summary" class="muted"></p>
         </div>
         <div class="library__actions">
+          <label class="library__sort" for="sort-method">排序方式<select id="sort-method"><option value="manual">手动顺序</option><option value="rating-desc">评分从高到低</option><option value="rating-asc">评分从低到高</option><option value="artist">歌手首字母</option><option value="title">歌曲首字母</option></select></label>
           <button id="list-sort-toggle" class="ghost" type="button" aria-pressed="false">开始排序</button>
           <button id="clear" class="ghost" type="button">清除本地记录</button>
         </div>
       </div>
+      <p id="sort-info" class="hint" aria-live="polite"></p>
       <div id="songs" class="songs"></div>
     </section>
   </main>
 
   <footer class="site-footer">本工具用于整理个人音乐榜单，与音乐平台无关联。歌曲资料和封面归各权利人所有，数据来源以作品记录为准。<a href="LEGAL.md">使用与数据说明</a> · <a href="LICENSE">代码许可</a><span class="footer-support">觉得有帮助？欢迎在 <a href="https://github.com/ChlorophyllC/annual-playlist" target="_blank" rel="noopener noreferrer">GitHub 点个 Star</a>。</span><span class="footer-privacy">本站仅使用匿名访问统计改善功能，不收集歌单内容、搜索词或上传图片。</span></footer>
 
-  <section id="status" class="status" hidden role="status" aria-live="polite"></section>
+  <section id="status" class="status" hidden role="status" aria-live="polite"><span id="status-text"></span><button id="status-close" type="button" aria-label="关闭提示">×</button></section>
   <div id="undo-bar" class="undo-bar" hidden><span id="undo-message"></span><button id="undo-delete" type="button">撤销</button></div>
 
   <dialog id="add-dialog" class="dialog" aria-labelledby="add-dialog-title">
@@ -196,7 +189,7 @@
       </section>
 
       <section id="add-search" class="dialog-section" role="tabpanel" aria-labelledby="add-tab-search" hidden>
-        <form id="search-form" class="form-row"><input id="search-query" placeholder="搜索作品名或音乐人" aria-label="搜索作品"><span class="provider-switch" role="group" aria-label="搜索来源"><button type="button" data-provider="itunes" aria-pressed="true">Apple</button><button type="button" data-provider="netease" aria-pressed="false">网易云</button></span><select id="search-provider" aria-label="搜索来源" hidden><option value="itunes">Apple / iTunes</option><option value="netease">网易云音乐</option></select><button>搜索</button></form>
+        <form id="search-form" class="form-row"><input id="search-query" placeholder="搜索作品名或音乐人" aria-label="搜索作品"><span class="provider-switch" role="group" aria-label="搜索来源"><button type="button" data-provider="itunes" aria-pressed="true">Apple</button><button type="button" data-provider="netease" aria-pressed="false">网易云</button></span><select id="search-provider" aria-label="搜索来源" hidden><option value="itunes">Apple / iTunes</option><option value="netease">网易云音乐</option></select><button id="search-submit">搜索</button></form>
         <div id="search-results" class="search-results" aria-live="polite"></div>
       </section>
 

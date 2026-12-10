@@ -57,7 +57,7 @@ with sync_playwright() as p:
   fresh.evaluate("window.addChartItem({id:'missing',kind:'album',matched:true,name:'无封面',artists:[],album:{id:'missing',name:'无封面',cover:'https://p1.music.126.net/missing.jpg'}})")
   fresh.wait_for_function("document.querySelectorAll('.poster-item').length===2")
   with fresh.expect_download() as out:fresh.locator(reveal(fresh,'#export-button')).click()
-  assert '未取得' in fresh.locator('#export-status').inner_text()
+  assert '未取得' in fresh.locator('#status-text').inner_text()
   with fresh.expect_download() as out:fresh.locator(reveal(fresh,'#project-export')).click()
   with zipfile.ZipFile(out.value.path()) as archive:
    missing=json.loads(archive.read('project.json'));assert missing['playlist']['items'][-1]['album']['cover']=='https://p1.music.126.net/missing.jpg'

@@ -39,8 +39,8 @@ function setupTabs(tablist, tabSelector) {
   activate(nameOf(tabs[0]));
   return activate;
 }
-const activatePanelTab = setupTabs($('.panel__tabs'), '[data-tab]');
 const activateAddTab = setupTabs($('.dialog__tabs'), '[data-add-tab]');
+setupTabs($('.panel__tabs'), '[data-tab]');
 
 const addDialog = $('#add-dialog');
 function openAdd(tab = 'netease') {
@@ -52,11 +52,10 @@ $('#add-close').addEventListener('click', () => addDialog.close());
 addDialog.addEventListener('click', event => {
   if (event.target === addDialog) addDialog.close();
 });
-function requestExport() {
-  activatePanelTab('export');
-  $('#export-button').click();
-}
-$('#export-primary').addEventListener('click', requestExport);
+// Every entry point exports with the settings currently shown in the panel.
+// Switching tabs here would move the user away from what they were editing.
+$('#export-primary').addEventListener('click', event => window.runExport(event.currentTarget));
+$('#mobile-export').addEventListener('click', event => window.runExport(event.currentTarget));
 
 function closeWelcome() { welcome.hidden = true; }
 function showWelcome(hasDraft) {
@@ -71,7 +70,6 @@ $('#welcome-new').addEventListener('click', () => { closeWelcome(); openAdd('new
 $('#welcome-enter').addEventListener('click', closeWelcome);
 $('#welcome-clear').addEventListener('click', async () => { await ChartAssets.clear(); localStorage.removeItem(savedKey); location.reload(); });
 $('#mobile-save').addEventListener('click', () => $('#project-export').click());
-$('#mobile-export').addEventListener('click', requestExport);
 
 const undoBar = $('#undo-bar');
 let undoSnapshot = null;
@@ -92,11 +90,32 @@ window.addEventListener('beforeunload', event => {
   if ($('#workspace-save')?.textContent === '正在保存…') { event.preventDefault(); event.returnValue = ''; }
 });
 
+// One feedback channel for every action: results go to the toast, and progress
+// goes to the control that started it. An open dialog sits in the top layer and
+// covers the page toast, so messages are routed to its status line instead.
+const statusText = $('#status-text');
 let statusTimer;
 function showStatus(message, error = false) {
+  const dialogStatus = document.querySelector('dialog[open] .dialog__status');
+  if (dialogStatus) { dialogStatus.textContent = message; dialogStatus.classList.toggle('is-error', error); return; }
   clearTimeout(statusTimer);
-  status.hidden = false; status.textContent = message; status.className = `status${error ? ' error' : ''}`;
+  statusText.textContent = message; status.hidden = false;
+  status.classList.toggle('error', error);
   statusTimer = setTimeout(() => { status.hidden = true; }, error ? 12000 : 8000);
+}
+$('#status-close').addEventListener('click', () => { clearTimeout(statusTimer); status.hidden = true; });
+function setBusy(node, text) {
+  if (!node) return;
+  if (!node.classList.contains('is-busy')) node.dataset.label = node.textContent;
+  node.textContent = text;
+  node.classList.add('is-busy');
+  if ('disabled' in node) node.disabled = true;
+}
+function clearBusy(node) {
+  if (!node?.classList.contains('is-busy')) return;
+  node.classList.remove('is-busy');
+  node.textContent = node.dataset.label;
+  if ('disabled' in node) node.disabled = false;
 }
 function setSaveState(text, error = false) { const node = $('#workspace-save'); node.textContent = text; node.classList.toggle('is-error', error); }
 function updateWorkspaceStatus(data) {
@@ -114,12 +133,12 @@ window.updateImportedData = async (data, replace = false) => {
   catch (_) { setSaveState('保存失败', true); showStatus('设备空间不足或浏览器禁止保存，请下载工程文件备份。', true); throw new Error('自动保存失败，请下载工程文件'); }
 };
 async function importPlaylist(append = false) {
-  // The dialog sits in the top layer, so a page-level toast would stay hidden
-  // behind it; import progress has to be reported inside the dialog.
-  const dialogStatus = $('#manual-status');
   const start = Math.max(1, Number(startInput.value) || 1), end = Math.max(start, Number(endInput.value) || start + 99);
-  if (end - start + 1 > 100) { dialogStatus.textContent = '每次最多导入 100 首，请调整起止位置。'; return; }
-  importButton.disabled = true; nextButton.disabled = true; dialogStatus.textContent = `正在读取第 ${start}–${end} 首，并匹配歌曲详情…`;
+  if (end - start + 1 > 100) { showStatus('每次最多导入 100 首，请调整起止位置。', true); return; }
+  const trigger = append ? nextButton : importButton;
+  setBusy(trigger, `正在读取 ${start}–${end}…`);
+  importButton.disabled = nextButton.disabled = true;
+  let hasMore = true;
   try {
     const response = await fetch(ChartAssets.api('api/import'), {cache:'no-store',method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({url:input.value,start,end})});
     const data = await response.json(); if (!response.ok) throw new Error(data.error || '导入失败');
@@ -131,10 +150,14 @@ async function importPlaylist(append = false) {
       result = {...data, items: [...existing.values()].sort((a,b) => a.position - b.position)};
     } else window.dispatchEvent(new CustomEvent('playlist-refresh', {detail: data.playlist.id}));
     await window.updateImportedData(result, true); updateWorkspaceStatus(result);
-    if (data.hasMore) { startInput.value = data.rangeEnd + 1; endInput.value = Math.min(data.rangeEnd + 100, data.sourceCount); }
-    nextButton.disabled = !data.hasMore;
-    dialogStatus.textContent = `已读取第 ${data.rangeStart}–${data.rangeEnd} 首，匹配 ${data.items.filter(x=>x.matched).length} 首；当前已保存 ${result.items.length} 首。${data.hasMore ? '可以继续导入下一页。' : '已到歌单末尾。'}`;
-  } catch (error) { dialogStatus.textContent = error.message; nextButton.disabled = false; } finally { importButton.disabled = !ChartAssets.localServer(); }
+    hasMore = data.hasMore;
+    if (hasMore) { startInput.value = data.rangeEnd + 1; endInput.value = Math.min(data.rangeEnd + 100, data.sourceCount); }
+    showStatus(`已读取第 ${data.rangeStart}–${data.rangeEnd} 首，匹配 ${data.items.filter(x=>x.matched).length} 首；当前已保存 ${result.items.length} 首。${hasMore ? '可以继续导入下一页。' : '已到歌单末尾。'}`);
+  } catch (error) { showStatus(error.message, true); } finally {
+    clearBusy(trigger);
+    importButton.disabled = !ChartAssets.localServer();
+    nextButton.disabled = !hasMore;
+  }
 }
 importButton.addEventListener('click', () => importPlaylist(false));
 nextButton.addEventListener('click', () => importPlaylist(true));
