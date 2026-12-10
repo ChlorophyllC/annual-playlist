@@ -98,7 +98,7 @@ function showStatus(message, error = false) {
   status.hidden = false; status.textContent = message; status.className = `status${error ? ' error' : ''}`;
   statusTimer = setTimeout(() => { status.hidden = true; }, error ? 12000 : 8000);
 }
-function setSaveState(text, error = false) { const node = $('#workspace-save'); node.textContent = text; node.style.color = error ? '#983b27' : ''; }
+function setSaveState(text, error = false) { const node = $('#workspace-save'); node.textContent = text; node.classList.toggle('is-error', error); }
 function updateWorkspaceStatus(data) {
   const name = $('#workspace-name'), meta = $('#workspace-meta');
   if (!data?.playlist) { name.textContent = '准备开始'; meta.textContent = '选择导入歌单或从零开始'; return; }
