@@ -42,7 +42,7 @@ with sync_playwright() as p:
  page.wait_for_function("document.querySelector('.poster-title').textContent === 'Updated'")
  page.evaluate("document.querySelector('#add-close').click()")
  page.evaluate("localStorage.setItem('annual-playlist:test-cache','stale')")
- page.evaluate("document.querySelector('#clear').click()");page.wait_for_load_state('load')
+ with page.expect_navigation(): page.evaluate("document.querySelector('#clear').click()")
  page.wait_for_function("localStorage.getItem('annual-playlist:test-cache')===null")
  assert page.evaluate('ChartAssets.restore()') is None
  print('Mobile layout, fresh import and cache clear passed');b.close()

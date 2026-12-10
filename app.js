@@ -114,9 +114,12 @@ window.updateImportedData = async (data, replace = false) => {
   catch (_) { setSaveState('保存失败', true); showStatus('设备空间不足或浏览器禁止保存，请下载工程文件备份。', true); throw new Error('自动保存失败，请下载工程文件'); }
 };
 async function importPlaylist(append = false) {
+  // The dialog sits in the top layer, so a page-level toast would stay hidden
+  // behind it; import progress has to be reported inside the dialog.
+  const dialogStatus = $('#manual-status');
   const start = Math.max(1, Number(startInput.value) || 1), end = Math.max(start, Number(endInput.value) || start + 99);
-  if (end - start + 1 > 100) { showStatus('每次最多导入 100 首，请调整起止位置。', true); return; }
-  importButton.disabled = true; nextButton.disabled = true; showStatus(`正在读取第 ${start}–${end} 首，并匹配歌曲详情…`);
+  if (end - start + 1 > 100) { dialogStatus.textContent = '每次最多导入 100 首，请调整起止位置。'; return; }
+  importButton.disabled = true; nextButton.disabled = true; dialogStatus.textContent = `正在读取第 ${start}–${end} 首，并匹配歌曲详情…`;
   try {
     const response = await fetch(ChartAssets.api('api/import'), {cache:'no-store',method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({url:input.value,start,end})});
     const data = await response.json(); if (!response.ok) throw new Error(data.error || '导入失败');
@@ -128,10 +131,10 @@ async function importPlaylist(append = false) {
       result = {...data, items: [...existing.values()].sort((a,b) => a.position - b.position)};
     } else window.dispatchEvent(new CustomEvent('playlist-refresh', {detail: data.playlist.id}));
     await window.updateImportedData(result, true); updateWorkspaceStatus(result);
-    startInput.value = data.rangeEnd + 1; endInput.value = Math.min(data.rangeEnd + 100, data.sourceCount);
+    if (data.hasMore) { startInput.value = data.rangeEnd + 1; endInput.value = Math.min(data.rangeEnd + 100, data.sourceCount); }
     nextButton.disabled = !data.hasMore;
-    showStatus(`已读取第 ${data.rangeStart}–${data.rangeEnd} 首，匹配 ${data.items.filter(x=>x.matched).length} 首；当前已保存 ${result.items.length} 首。${data.hasMore ? '可以继续导入下一页。' : '已到歌单末尾。'}`);
-  } catch (error) { showStatus(error.message, true); nextButton.disabled = false; } finally { importButton.disabled = !ChartAssets.localServer(); }
+    dialogStatus.textContent = `已读取第 ${data.rangeStart}–${data.rangeEnd} 首，匹配 ${data.items.filter(x=>x.matched).length} 首；当前已保存 ${result.items.length} 首。${data.hasMore ? '可以继续导入下一页。' : '已到歌单末尾。'}`;
+  } catch (error) { dialogStatus.textContent = error.message; nextButton.disabled = false; } finally { importButton.disabled = !ChartAssets.localServer(); }
 }
 importButton.addEventListener('click', () => importPlaylist(false));
 nextButton.addEventListener('click', () => importPlaylist(true));

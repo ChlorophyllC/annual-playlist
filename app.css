@@ -168,7 +168,9 @@ html.is-capturing #poster-mount { width: 780px; }
   grid-area: panel;
   position: sticky;
   top: calc(var(--app-bar-h) + 16px);
-  max-height: calc(100vh - var(--app-bar-h) - 32px);
+  /* A full-height inspector keeps the left column balanced against the poster
+     instead of leaving a short card floating above empty space. */
+  height: calc(100vh - var(--app-bar-h) - 32px);
   display: flex;
   flex-direction: column;
   background: var(--surface);
@@ -235,7 +237,16 @@ html.is-capturing #poster-mount { width: 780px; }
 .theme-choice--autumn .theme-swatch { background: #b55336; color: #f7e5c8; font-family: Georgia, serif; border-radius: 3px; }
 .theme-choice--winter .theme-swatch { background: #d9edf2; color: #254b68; font-family: Georgia, serif; border: 1px solid #a9cbd6; }
 
-.season-label { display: block; margin: 6px 0 2px; font-size: 12px; font-weight: 600; color: var(--ink-2); }
+/* Each theme-specific block reads as its own group under the theme list. */
+#season-options,
+#editorial-colors {
+  display: grid;
+  gap: 8px;
+  margin-top: 6px;
+  padding: 14px 0 0;
+  border-top: 1px solid var(--line);
+}
+.season-label { display: block; margin: 0; font-size: 12px; font-weight: 600; color: var(--ink-2); }
 .season-choices { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; }
 .season-choice {
   padding: 9px 10px;
@@ -248,8 +259,9 @@ html.is-capturing #poster-mount { width: 780px; }
 }
 .season-choice[aria-pressed=true] { background: var(--ink); color: #fff; border-color: var(--ink); }
 
-.color-pickers { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.color-pickers { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin: 0; }
 .color-pickers label { display: grid; gap: 4px; }
+#pick-color { width: 100%; }
 .custom-design { display: grid; gap: 10px; margin-top: 6px; padding-top: 14px; border-top: 1px solid var(--line); }
 .custom-text-add { display: flex; gap: 8px; }
 .custom-text-add input { flex: 1; }
@@ -437,7 +449,7 @@ body:has(#welcome:not([hidden])) .mobile-actions { visibility: hidden; }
   }
   .stage__canvas { padding: 10px; border-radius: var(--radius-m); }
   .sort-toolbar { margin: 12px 0 4px; }
-  .panel { position: static; max-height: none; margin-top: 12px; }
+  .panel { position: static; height: auto; margin-top: 12px; }
   .panel__body { overflow: visible; }
 }
 

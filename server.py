@@ -95,8 +95,8 @@ def fetch_playlist(value, requested_start=1, requested_end=100):
     source_count = len(ids)
     ids = ids[start - 1:end]
     songs = []
-    for start in range(0, len(ids), 300):
-        payload = json.dumps([{"id": song_id} for song_id in ids[start:start + 300]], separators=(",", ":")).encode()
+    for offset in range(0, len(ids), 300):
+        payload = json.dumps([{"id": song_id} for song_id in ids[offset:offset + 300]], separators=(",", ":")).encode()
         result = get_json("https://music.163.com/api/v3/song/detail", b"c=" + urllib.parse.quote_from_bytes(payload).encode())
         if result.get("code") != 200:
             raise ValueError("歌曲详情请求失败，请稍后重试")
