@@ -21,9 +21,6 @@ function installChartDrag({active, selection, select, move}) {
   let line = null;
   const clearMarks = () => { if (line) line.hidden = true; };
   function markTarget(card, after) {
-    // A poster grid has no meaningful place between two rows, so the mark is
-    // only drawn in the list.
-    if (card.closest('.poster')) return;
     const host = card.parentElement;
     const rect = card.getBoundingClientRect(), hostRect = host.getBoundingClientRect();
     const gap = parseFloat(getComputedStyle(host).rowGap) || 0;

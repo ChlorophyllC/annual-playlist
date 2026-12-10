@@ -288,7 +288,7 @@
       const name = item.name || `未匹配歌曲 ${item.id}`;
       caption.append(editable('div', 'poster-song', name, `${itemKey}:name`, albumMode ? '专辑名' : '歌名'), editable('div', 'poster-artist', (item.artists || []).map(a => a.name).join(' / ') || '待补全', `${itemKey}:artist`, '音乐人'));
       slot.append(frame);
-      card.title = `${rank}. ${name}${albumMode ? ` · 歌单内 ${item.tracks.length} 首：${item.tracks.map(track => track.name).join(' / ')}` : ''}`; card.append(slot, caption); decorateSortCard(card, item, rank, frame); grid.append(card);
+      card.title = `${rank}. ${name}${albumMode ? ` · 歌单内 ${item.tracks.length} 首：${item.tracks.map(track => track.name).join(' / ')}` : ''}`; card.append(slot, caption); grid.append(card);
     });
     const footer = text('div', 'poster-footer', '');
     footer.append(editable('span', '', 'SELECTED WITH LOVE', 'footer', '页脚'), editable('span', '', `${String(page + 1).padStart(2, '0')} / ${String(pages).padStart(2, '0')}`, `page:${page}`, '当前页码文案'));
@@ -340,12 +340,12 @@
     const before = contentSnapshot();
     state.orders[editKey()] = rest;
     save(); record('调整顺序', before);
-    const scope = document.activeElement?.closest('.library__scroll, #poster-mount');
+    const scope = document.activeElement?.closest('.library__scroll');
     render();
     scope?.querySelector(`[data-sort-key="${CSS.escape(key)}"] .drag-handle`)?.focus();
     showStatus(`已${delta < 0 ? '上移' : '下移'}到第 ${rest.indexOf(key) + 1} 位`);
   }
-  function decorateSortCard(card, item, rank, host = card, withSteps = false) {
+  function decorateSortCard(card, item, rank) {
     if (!sorting) return;
     const itemKey = chartItemKey(item, state.chartType);
     card.dataset.sortKey = itemKey;
@@ -360,17 +360,15 @@
       updateSelection(next);
     });
     tools.append(checkbox);
-    if (withSteps) {
-      [[-1, '上移', 'M4 10l4-4 4 4'], [1, '下移', 'M4 6l4 4 4-4']].forEach(([delta, label, path]) => {
-        const step = text('button', 'sort-step', '');
-        step.type = 'button'; step.title = label;
-        step.setAttribute('aria-label', `${label}第 ${rank} 项 ${item.name || item.id}`);
-        step.disabled = delta < 0 ? rank === 1 : rank === currentItems.length;
-        step.append(icon(path));
-        step.addEventListener('click', () => nudge(itemKey, delta));
-        tools.append(step);
-      });
-    }
+    [[-1, '上移', 'M4 10l4-4 4 4'], [1, '下移', 'M4 6l4 4 4-4']].forEach(([delta, label, path]) => {
+      const step = text('button', 'sort-step', '');
+      step.type = 'button'; step.title = label;
+      step.setAttribute('aria-label', `${label}第 ${rank} 项 ${item.name || item.id}`);
+      step.disabled = delta < 0 ? rank === 1 : rank === currentItems.length;
+      step.append(icon(path));
+      step.addEventListener('click', () => nudge(itemKey, delta));
+      tools.append(step);
+    });
     const handle = text('span', 'drag-handle', '');
     handle.title = '拖动排序，或聚焦后用上下方向键移动';
     handle.tabIndex = 0; handle.setAttribute('role', 'button');
@@ -381,7 +379,7 @@
       event.preventDefault(); event.stopPropagation();
       nudge(itemKey, event.key === 'ArrowUp' ? -1 : 1);
     });
-    tools.append(handle); host.append(tools);
+    tools.append(handle); card.append(tools);
   }
   function renderList(items, albumMode) {
     $('result').hidden = false;
@@ -473,7 +471,7 @@
       if (openKey === itemKey) setOpen(true);
       card.append(cover, info, remove, coverTools);
       if (state.ratingEnabled) card.append(ratingControl(item, albumMode));
-      decorateSortCard(card, item, index + 1, card, true); return card;
+      decorateSortCard(card, item, index + 1); return card;
     });
     $('songs').replaceChildren(...cards);
     applyFilter();

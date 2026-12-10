@@ -53,9 +53,6 @@
 .poster .poster-song[contenteditable]:not(:focus),.poster .poster-artist[contenteditable]:not(:focus){white-space:nowrap}
 .poster-subtitle [contenteditable]{display:inline-block;vertical-align:top;max-width:100%}
 .poster-separator{white-space:pre!important}
-.sorting-mode .poster [contenteditable]{cursor:grab;outline:none}
-.sorting-mode .poster-item .card-sort-tools{transform-origin:top right;scale:.8}
-@media(max-width:620px){.sorting-mode .poster-item .card-sort-tools{scale:.65}}
 .poster--editorial .poster-title{line-height:1;margin-bottom:2.5cqw}
 .poster--editorial.ratio--wide .poster-title{margin-bottom:2cqw}
 .poster-text-only .poster-cover-slot{display:contents}
@@ -70,7 +67,6 @@
 .poster-text-only.ratio--wide .poster-song{font-size:1.15cqw}
 .poster-text-only.ratio--wide .poster-artist{font-size:.9cqw}
 .poster-text-only.ratio--wide .poster-rank{font-size:1.2cqw}
-.poster-text-only .poster-item .card-sort-tools{display:none}
 .poster--spring{--paper:#fbf8ee;--ink:#25251f;--accent:#d4a900;background-image:linear-gradient(#fffdf0a6,#fffdf0a6),url("materials/spring-bg.png");background-size:cover;background-position:center}
 .poster--spring .poster-head{position:relative;z-index:2;flex:none;min-height:20cqw;margin:-1.5cqw -1.5cqw .4cqw;padding:1cqw 1.5cqw 0}
 .poster--spring .poster-kicker{position:absolute;right:2cqw;top:2cqw;width:24%;border:0;padding:0;text-align:right;font-size:1.2cqw;line-height:1.5;letter-spacing:.08em;text-transform:uppercase;color:#292a24}
