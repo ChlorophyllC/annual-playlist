@@ -31,10 +31,16 @@
   const artImage = (className, src) => { const image = new Image(); image.className = `theme-art ${className}`; image.alt = ''; image.decoding = 'sync'; image.draggable = false; image.src = src; return image; };
   function save() { try { localStorage.setItem(key, JSON.stringify(state)); } catch (_) { showStatus('本地保存失败，请下载工程文件备份', true); } }
   // Cover pages follow the per-page setting; text-only pages keep their own grid.
+  // A page is a fixed canvas, so a larger count widens the grid instead of
+  // stacking more rows: covers keep their size and the last row is never ragged.
   function layout() {
     if (state.art === 'text') { const columns = state.ratio === 'wide' ? 3 : 2; return {columns, rows: 12, count: columns * 12}; }
     const base = formats[state.ratio];
-    return {columns: base.columns, rows: Math.max(1, Math.ceil(state.perPage / base.columns)), count: state.perPage};
+    const ideal = Math.sqrt(state.perPage * base.columns / base.rows);
+    const divisors = [];
+    for (let candidate = 2; candidate <= 12; candidate++) if (state.perPage % candidate === 0) divisors.push(candidate);
+    const columns = divisors.length ? divisors.reduce((best, candidate) => Math.abs(candidate - ideal) < Math.abs(best - ideal) ? candidate : best) : base.columns;
+    return {columns, rows: Math.max(1, Math.ceil(state.perPage / columns)), count: state.perPage};
   }
   function editKey() { return String(data.playlist.id) + (state.chartType === 'albums' ? ':albums' : ''); }
   function edits() {

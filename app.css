@@ -204,11 +204,12 @@ label { display: block; font-size: 12px; font-weight: 600; color: var(--ink-2); 
 .history-actions { display: inline-flex; gap: 4px; }
 button.icon-button { width: 34px; padding: 0; }
 button.icon-button svg { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 1.4; stroke-linecap: round; stroke-linejoin: round; }
-.appearance { padding: 6px 10px; color: var(--ink-2); }
-.appearance svg { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 1.4; stroke-linecap: round; stroke-linejoin: round; }
-.appearance__moon { display: none; }
-:root[data-theme=dark] .appearance__sun { display: none; }
-:root[data-theme=dark] .appearance__moon { display: block; }
+.appearance-switch { display: inline-flex; flex: none; border: 1px solid var(--line-2); border-radius: var(--radius-s); overflow: hidden; }
+.appearance-switch button { display: inline-flex; align-items: center; gap: 6px; min-height: 34px; padding: 6px 10px; border: 0; border-radius: 0; background: transparent; color: var(--ink-2); font-size: 13px; }
+.appearance-switch button + button { box-shadow: inset 1px 0 0 var(--line-2); }
+.appearance-switch button:hover:not(:disabled) { background: var(--surface-2); color: var(--ink); }
+.appearance-switch button[aria-pressed=true], .appearance-switch button[aria-pressed=true]:hover:not(:disabled) { background: var(--ink); color: var(--bg); }
+.appearance-switch svg { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 1.4; stroke-linecap: round; stroke-linejoin: round; }
 
 /* ---------- workspace: three panes, each scrolls on its own ---------- */
 .workspace {
@@ -659,11 +660,13 @@ input[type=checkbox].sort-check:checked::after {
   display: grid; grid-template-columns: 48px minmax(0, 1fr) auto; align-items: center; gap: 4px 12px;
   padding: 10px; border: 1px solid var(--line); border-radius: var(--radius-m); background: var(--surface-2);
 }
-.search-item img { grid-row: span 3; width: 48px; height: 48px; border-radius: 5px; background: var(--surface-3); object-fit: cover; }
-.search-item strong { font-size: 14px; }
+.search-item img { grid-column: 1; grid-row: 1 / span 3; width: 48px; height: 48px; border-radius: 5px; background: var(--surface-3); object-fit: cover; }
+.search-item strong { grid-column: 2; grid-row: 1; font-size: 14px; }
 .search-item span { font-size: 13px; color: var(--ink-2); }
-.search-item small { font-size: 12px; color: var(--ink-3); }
-.search-item button { grid-row: span 3; grid-column: 3; }
+.search-item:not(.search-skeleton) span { grid-column: 2; grid-row: 2; }
+.search-item small { grid-column: 2; grid-row: 3; font-size: 12px; color: var(--ink-3); }
+.search-item strong, .search-item span, .search-item small { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.search-item button { grid-column: 3; grid-row: 1 / span 3; min-width: 96px; }
 .search-skeleton { display: grid; grid-template-columns: 48px 1fr; gap: 6px 12px; }
 .search-skeleton span { display: block; height: 10px; border-radius: 5px; background: linear-gradient(90deg, var(--surface-2) 25%, var(--surface-3) 50%, var(--surface-2) 75%); background-size: 200% 100%; animation: skeleton-shimmer 1.4s linear infinite; }
 .search-skeleton span:first-child { grid-row: span 3; width: 48px; height: 48px; border-radius: 5px; }
@@ -773,8 +776,8 @@ label.is-busy { pointer-events: none; opacity: .6; }
   :root { --app-bar-h: 48px; }
   .app-bar { padding: 0 12px; gap: 10px; }
   .app-bar__title { display: none; }
-  #appearance-label { display: none; }
-  .appearance { padding: 6px 8px; }
+  .appearance-switch span { display: none; }
+  .appearance-switch button { padding: 6px 9px; }
   .app-bar__workspace { padding-left: 0; border-left: 0; }
   .app-bar__workspace span:nth-child(2) { display: none; }
   .app-bar__actions .primary { display: none; }

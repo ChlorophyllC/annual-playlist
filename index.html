@@ -48,11 +48,20 @@
           <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M10.5 3.5l3 3-3 3"/><path d="M13.5 6.5h-7a3.5 3.5 0 0 0 0 7H10"/></svg>
         </button>
       </div>
-      <button id="appearance" class="ghost appearance" type="button" aria-label="外观">
-        <svg class="appearance__sun" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="3.1"/><path d="M8 1.2v1.6M8 13.2v1.6M1.2 8h1.6M13.2 8h1.6M3.2 3.2l1.1 1.1M11.7 11.7l1.1 1.1M3.2 12.8l1.1-1.1M11.7 4.3l1.1-1.1"/></svg>
-        <svg class="appearance__moon" viewBox="0 0 16 16" aria-hidden="true"><path d="M13.4 9.7A5.7 5.7 0 0 1 6.3 2.6a5.7 5.7 0 1 0 7.1 7.1z"/></svg>
-        <span id="appearance-label">自动</span>
-      </button>
+      <div id="appearance" class="appearance-switch" role="group" aria-label="外观">
+        <button type="button" data-appearance="auto" aria-pressed="true" title="自动">
+          <svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="5.4"/><path d="M8 2.6a5.4 5.4 0 0 1 0 10.8z" fill="currentColor" stroke="none"/></svg>
+          <span>自动</span>
+        </button>
+        <button type="button" data-appearance="light" aria-pressed="false" title="浅色">
+          <svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="3.1"/><path d="M8 1.2v1.6M8 13.2v1.6M1.2 8h1.6M13.2 8h1.6M3.2 3.2l1.1 1.1M11.7 11.7l1.1 1.1M3.2 12.8l1.1-1.1M11.7 4.3l1.1-1.1"/></svg>
+          <span>浅色</span>
+        </button>
+        <button type="button" data-appearance="dark" aria-pressed="false" title="深色">
+          <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M13.4 9.7A5.7 5.7 0 0 1 6.3 2.6a5.7 5.7 0 1 0 7.1 7.1z"/></svg>
+          <span>深色</span>
+        </button>
+      </div>
       <button id="open-add" class="ghost" type="button">添加 / 导入</button>
       <button id="export-primary" class="primary" type="button">导出图片</button>
     </div>
@@ -143,7 +152,7 @@
           <select id="poster-ratio"><option value="portrait">3:4 · 竖版海报</option><option value="square">1:1 · 方形封面</option><option value="wide">16:9 · 横版画面</option></select>
           <label for="poster-per-page">每页数量</label>
           <select id="poster-per-page"><option value="6">6 项</option><option value="9">9 项</option><option value="12">12 项</option><option value="16">16 项</option><option value="20">20 项</option><option value="24">24 项</option><option value="30">30 项</option><option value="36">36 项</option></select>
-          <p class="hint">数量超出格子时会自动增加行数。纯文字画面固定为每页 24 项（横版 36 项）。</p>
+          <p class="hint">页面会按数量自动排成完整的格子，不会留下空行。纯文字画面固定为每页 24 项（横版 36 项）。</p>
           <label for="poster-cover-mode">封面显示</label>
           <select id="poster-cover-mode"><option value="square">1:1 方形 · 完整显示</option><option value="fill">填满格子 · 居中裁切</option></select>
           <label class="check-label"><input id="poster-labels" type="checkbox" checked> 显示作品名与音乐人</label>

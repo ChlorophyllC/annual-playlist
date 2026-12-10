@@ -10,7 +10,6 @@ const welcome = $('#welcome');
 
 // Appearance: light in daylight, dark at night, unless the user picks one.
 const appearanceKey = 'annual-playlist:appearance';
-const appearanceLabels = {auto: '自动', light: '浅色', dark: '深色'};
 function resolveAppearance(saved) {
   if (saved !== 'auto') return saved;
   const hour = new Date().getHours();
@@ -18,17 +17,16 @@ function resolveAppearance(saved) {
 }
 function applyAppearance() {
   const saved = document.documentElement.dataset.appearance || 'auto';
-  document.documentElement.dataset.theme = resolveAppearance(saved);
-  $('#appearance-label').textContent = appearanceLabels[saved];
-  $('#appearance').setAttribute('aria-label', `外观：${appearanceLabels[saved]}（点击切换）`);
+  const resolved = resolveAppearance(saved);
+  document.documentElement.dataset.theme = resolved;
+  document.querySelectorAll('#appearance [data-appearance]').forEach(button => button.setAttribute('aria-pressed', String(button.dataset.appearance === saved)));
+  $('#appearance [data-appearance=auto]').title = `自动（现在显示${resolved === 'light' ? '浅色' : '深色'}）`;
 }
-$('#appearance').addEventListener('click', () => {
-  const order = ['auto', 'light', 'dark'];
-  const next = order[(order.indexOf(document.documentElement.dataset.appearance || 'auto') + 1) % order.length];
-  document.documentElement.dataset.appearance = next;
-  try { localStorage.setItem(appearanceKey, next); } catch (_) {}
+document.querySelectorAll('#appearance [data-appearance]').forEach(button => button.addEventListener('click', () => {
+  document.documentElement.dataset.appearance = button.dataset.appearance;
+  try { localStorage.setItem(appearanceKey, button.dataset.appearance); } catch (_) {}
   applyAppearance();
-});
+}));
 applyAppearance();
 setInterval(applyAppearance, 60000);
 
