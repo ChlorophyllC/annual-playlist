@@ -610,10 +610,10 @@ input[type=checkbox].sort-check:checked::after {
 /* Sort controls are chrome, never part of an exported image. */
 html.is-capturing .card-sort-tools { display: none; }
 .sort-selected { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: var(--radius-s); }
-/* A selected row is tinted with a bar down its left edge instead of an outline:
-   an outline spills onto the row boundaries, which is exactly where the
-   insertion line is drawn, and the two would read as one thick mark. */
-.song.sort-selected { outline: none; background: var(--accent-soft); box-shadow: inset 3px 0 0 var(--accent); }
+/* A selected row is tinted instead of outlined: an outline spills onto the row
+   boundaries, which is exactly where the insertion line is drawn, and the two
+   would read as one thick mark. */
+.song.sort-selected { outline: none; background: var(--accent-soft); border-radius: 0; }
 /* Poster cards keep a ring, but flush with the card so it stays out of the row
    gap the insertion line occupies. */
 .poster-item.sort-selected { outline-offset: 0; }
