@@ -40,6 +40,14 @@
       <span id="workspace-save" class="app-bar__save"></span>
     </div>
     <div class="app-bar__actions">
+      <div class="history-actions" role="group" aria-label="撤销与重做">
+        <button id="history-undo" class="ghost icon-button" type="button" aria-label="撤销" title="撤销（Ctrl/Cmd + Z）" disabled>
+          <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M5.5 3.5 2.5 6.5l3 3"/><path d="M2.5 6.5h7a3.5 3.5 0 0 1 0 7H6"/></svg>
+        </button>
+        <button id="history-redo" class="ghost icon-button" type="button" aria-label="重做" title="重做（Ctrl/Cmd + Shift + Z）" disabled>
+          <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M10.5 3.5l3 3-3 3"/><path d="M13.5 6.5h-7a3.5 3.5 0 0 0 0 7H10"/></svg>
+        </button>
+      </div>
       <button id="appearance" class="ghost appearance" type="button" aria-label="外观">
         <svg class="appearance__sun" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="3.1"/><path d="M8 1.2v1.6M8 13.2v1.6M1.2 8h1.6M13.2 8h1.6M3.2 3.2l1.1 1.1M11.7 11.7l1.1 1.1M3.2 12.8l1.1-1.1M11.7 4.3l1.1-1.1"/></svg>
         <svg class="appearance__moon" viewBox="0 0 16 16" aria-hidden="true"><path d="M13.4 9.7A5.7 5.7 0 0 1 6.3 2.6a5.7 5.7 0 1 0 7.1 7.1z"/></svg>
@@ -132,6 +140,9 @@
           <h3 class="group-label">画布</h3>
           <label for="poster-ratio">画布比例</label>
           <select id="poster-ratio"><option value="portrait">3:4 · 竖版海报</option><option value="square">1:1 · 方形封面</option><option value="wide">16:9 · 横版画面</option></select>
+          <label for="poster-per-page">每页数量</label>
+          <select id="poster-per-page"><option value="6">6 项</option><option value="9">9 项</option><option value="12">12 项</option><option value="16">16 项</option><option value="20">20 项</option><option value="24">24 项</option><option value="30">30 项</option><option value="36">36 项</option></select>
+          <p class="hint">数量超出格子时会自动增加行数。纯文字画面固定为每页 24 项（横版 36 项）。</p>
           <label for="poster-cover-mode">封面显示</label>
           <select id="poster-cover-mode"><option value="square">1:1 方形 · 完整显示</option><option value="fill">填满格子 · 居中裁切</option></select>
           <label class="check-label"><input id="poster-labels" type="checkbox" checked> 显示作品名与音乐人</label>
@@ -175,6 +186,10 @@
           <div class="mode-switch" role="group" aria-label="列表模式">
             <button id="list-browse" type="button" aria-pressed="true">浏览</button>
             <button id="list-sort-toggle" type="button" aria-pressed="false">排序</button>
+          </div>
+          <div id="list-filter-wrap" class="list-filter">
+            <input id="list-filter" type="search" placeholder="在榜单中查找，回车跳到第一项" aria-label="在榜单中查找作品名、音乐人或专辑">
+            <span id="list-filter-info" class="hint" aria-live="polite"></span>
           </div>
           <div id="sort-bar" class="sort-bar" hidden>
             <label for="sort-method">排序方式</label>

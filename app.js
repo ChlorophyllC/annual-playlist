@@ -96,19 +96,26 @@ $('#welcome-clear').addEventListener('click', async () => { await ChartAssets.cl
 $('#mobile-save').addEventListener('click', () => $('#project-export').click());
 
 const undoBar = $('#undo-bar');
-let undoSnapshot = null;
+let undoTimer;
 window.addEventListener('chart-deleted', event => {
-  undoSnapshot = event.detail;
   $('#undo-message').textContent = `已删除「${event.detail.name}」`;
   undoBar.hidden = false;
-  clearTimeout(window.undoTimer);
-  window.undoTimer = setTimeout(() => { undoSnapshot = null; undoBar.hidden = true; }, 8000);
+  clearTimeout(undoTimer);
+  undoTimer = setTimeout(() => { undoBar.hidden = true; }, 8000);
 });
-$('#undo-delete').addEventListener('click', async () => {
-  if (!undoSnapshot) return;
-  const snapshot = undoSnapshot; undoSnapshot = null; undoBar.hidden = true;
-  await window.loadProjectState(snapshot.before);
-  showStatus('已撤销删除，条目和相关设置已恢复。');
+$('#undo-delete').addEventListener('click', () => { undoBar.hidden = true; window.chartHistory.undo(); });
+
+// Undo/redo covers chart content: text, order, ratings, covers and the list.
+$('#history-undo').addEventListener('click', () => window.chartHistory.undo());
+$('#history-redo').addEventListener('click', () => window.chartHistory.redo());
+window.addEventListener('keydown', event => {
+  if (!(event.metaKey || event.ctrlKey) || event.altKey) return;
+  const key = event.key.toLowerCase();
+  if (key !== 'z' && key !== 'y') return;
+  const target = event.target;
+  if (target instanceof HTMLElement && (target.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName))) return;
+  event.preventDefault();
+  if (key === 'y' || event.shiftKey) window.chartHistory.redo(); else window.chartHistory.undo();
 });
 window.addEventListener('beforeunload', event => {
   if ($('#workspace-save')?.textContent === '正在保存…') { event.preventDefault(); event.returnValue = ''; }
