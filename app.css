@@ -24,7 +24,9 @@
   --accent-hover: #f8bc5c;
   --accent-ink: #1c1304;
   --accent-text: #f0a93c;
-  --accent-soft: #2b2013;
+  /* Selected rows lift the surface instead of tinting it: an amber wash over
+     near-black turns brown, which fights the monochrome chrome. */
+  --row-selected: #1c1c21;
   --danger: #ff7061;
   --danger-soft: #2b1512;
   --danger-line: #5c2c26;
@@ -70,7 +72,7 @@
   --accent: #e0912a;
   --accent-hover: #f0a93c;
   --accent-text: #a8640c;
-  --accent-soft: #f6e7cb;
+  --row-selected: #f6e7cb;
   --danger: #c93a2b;
   --danger-soft: #fbe6e2;
   --danger-line: #e5b4ac;
@@ -443,7 +445,7 @@ html.is-capturing #poster-mount { width: 780px; }
 .list-filter { display: flex; align-items: center; gap: 8px; flex: 1 1 240px; min-width: 0; }
 .list-filter input { flex: 1 1 160px; min-width: 120px; max-width: 240px; min-height: 30px; padding: 4px 10px; font-size: 12px; }
 .list-filter .hint { flex: 0 1 auto; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.library__scroll { flex: 1; min-height: 0; overflow-y: auto; padding: 6px 18px 18px; }
+.library__scroll { flex: 1; min-height: 0; overflow-y: auto; padding: 6px 12px 18px; }
 .songs { display: grid; }
 .song {
   position: relative;
@@ -451,7 +453,8 @@ html.is-capturing #poster-mount { width: 780px; }
   grid-template-columns: 24px 44px minmax(0, 1fr);
   align-items: center;
   gap: 12px;
-  padding: 10px 0;
+  /* The side padding keeps the rank clear of the tint a selected row gets. */
+  padding: 10px 6px;
   border-bottom: 1px solid var(--line);
 }
 .song .index { font-size: 11px; color: var(--ink-3); font-variant-numeric: tabular-nums; }
@@ -610,16 +613,13 @@ input[type=checkbox].sort-check:checked::after {
 /* Sort controls are chrome, never part of an exported image. */
 html.is-capturing .card-sort-tools { display: none; }
 .sort-selected { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: var(--radius-s); }
-/* A selected row is tinted instead of outlined: an outline spills onto the row
-   boundaries, which is exactly where the insertion line is drawn, and the two
-   would read as one thick mark. */
-.song.sort-selected { outline: none; background: var(--accent-soft); border-radius: 0; }
-/* Poster cards keep a ring, but flush with the card so it stays out of the row
-   gap the insertion line occupies. */
-.poster-item.sort-selected { outline-offset: 0; }
+/* A selected row is marked with a background instead of an outline: an outline
+   spills onto the row boundaries, which is exactly where the insertion line is
+   drawn, and the two would read as one thick mark. */
+.song.sort-selected { outline: none; background: var(--row-selected); border-radius: 0; }
 /* The insertion mark spans the whole row and sits in the gap between rows, so
    it reads as "drop here" instead of underlining the target's caption. */
-.songs, .poster-grid { position: relative; }
+.songs { position: relative; }
 .drop-line {
   position: absolute; left: 0; right: 0; z-index: 6;
   height: 3px; margin-top: -1.5px;
@@ -778,7 +778,7 @@ label.is-busy { pointer-events: none; opacity: .6; }
   #poster-mount::before { display: none; }
   .panel__body { padding: 16px 14px 20px; }
   .library__head { padding: 16px 14px 12px; }
-  .library__scroll { padding: 0 14px 16px; }
+  .library__scroll { padding: 0 8px 16px; }
   .site-footer { padding: 14px; }
 }
 

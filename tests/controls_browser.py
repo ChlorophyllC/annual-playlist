@@ -111,16 +111,20 @@ with sync_playwright() as p:
         assert rings_on_mark() == []
         page.mouse.up(); page.wait_for_timeout(250)
 
-        # The same on the poster, where the cards do carry a ring.
+        # The poster shows no insertion line, because a row-wide line means
+        # nothing in a grid, but dropping there still reorders.
         cards = page.locator('.poster-item')
-        cards.nth(0).locator('.sort-check').click(); cards.nth(1).locator('.sort-check').click()
+        def poster_keys():
+            return page.evaluate("[...document.querySelectorAll('.poster-item')].map(n => n.dataset.sortKey)")
+        poster_before = poster_keys()
+        cards.nth(0).locator('.sort-check').click()
         page.wait_for_timeout(120)
         card, below = cards.nth(0).bounding_box(), cards.nth(4).bounding_box()
         drag(card['x'] + card['width'] / 2, card['y'] + card['height'] / 2, below['x'] + below['width'] / 2, below['y'] + 6)
-        poster = mark()
-        assert poster and poster['host'] == 'poster-grid' and abs(poster['width'] - poster['hostWidth']) <= 1, poster
-        assert rings_on_mark() == []
+        assert mark() is None
         page.mouse.up(); page.wait_for_timeout(250)
+        poster_after = poster_keys()
+        assert poster_after[3] == poster_before[0], (poster_before[:5], poster_after[:5])
 
         # The filter hides rows and Enter jumps to the first match.
         page.locator('#list-browse').click()
