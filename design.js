@@ -9,6 +9,7 @@
   if (seasons.includes(state.theme)) { state.season = state.theme; state.theme = 'seasonal'; }
   if (!themes.some(t => t.id === state.theme)) state.theme = themes[0].id;
   if (!seasons.includes(state.season)) state.season = seasons[0];
+  if (!['framed', 'simple'].includes(state.galleryVariant)) state.galleryVariant = 'framed';
   if (!formats[state.ratio]) state.ratio = 'portrait';
   if (!['square', 'fill'].includes(state.coverMode)) state.coverMode = 'square';
   if (!['songs', 'albums'].includes(state.chartType)) state.chartType = 'songs';
@@ -213,6 +214,16 @@
     });
     return chart;
   }
+  // A long title converges instead of pushing the grid down. CJK glyphs are about
+  // twice as wide as Latin ones, so the framed variant measures them as two.
+  function titleSize(value) {
+    if (state.theme === 'gallery' && state.galleryVariant === 'framed') {
+      const width = [...value].reduce((sum, char) => sum + (char.codePointAt(0) > 0x2e7f ? 2 : 1), 0);
+      if (state.ratio === 'wide') return width > 32 ? '2.6cqw' : width > 18 ? '3.2cqw' : '';
+      return width > 44 ? '3.4cqw' : width > 28 ? '4.4cqw' : width > 16 ? '5.6cqw' : '';
+    }
+    return value.length > 22 ? (state.ratio === 'wide' ? '3cqw' : '4.5cqw') : '';
+  }
   function render(options = {}) {
     if (!data) return;
     const selectedTheme = state.theme === 'seasonal' ? (state.season || seasons[0]) : state.theme;
@@ -234,11 +245,12 @@
     const config = window.THEMES?.[selectedTheme];
     const theme = config ? {...themes.find(t => t.id === selectedTheme), id: selectedTheme, name: config.name, kicker: config.kicker} : themes.find(t => t.id === selectedTheme) || themes[0];
     const artwork = config?.artwork && state.art !== 'text' ? config.artwork : null;
+    const framed = theme.id === 'gallery' && state.galleryVariant === 'framed';
     const format = layout(), count = format.count;
     const pages = Math.max(1, Math.ceil(items.length / count));
     page = Math.max(0, Math.min(page, pages - 1));
     document.querySelectorAll('.theme-choice').forEach(button => button.setAttribute('aria-pressed', String(button.dataset.theme === state.theme)));
-    const poster = text('article', `poster poster--${theme.id} ratio--${state.ratio} covers--${state.coverMode}${state.labels || state.art === 'text' ? '' : ' hide-labels'}${state.art === 'text' ? ' poster-text-only' : ''}`, '');
+    const poster = text('article', `poster poster--${theme.id} ratio--${state.ratio} covers--${state.coverMode}${framed ? ' poster--framed' : ''}${state.labels || state.art === 'text' ? '' : ' hide-labels'}${state.art === 'text' ? ' poster-text-only' : ''}`, '');
     const custom = state.themeOptions?.[theme.id] || {};
     if (custom.font) poster.classList.add(`font-${custom.font}`);
     if (custom.ink) poster.style.setProperty('--ink', custom.ink);
@@ -257,9 +269,9 @@
     const head = text('div', 'poster-head', '');
     const title = editable('h2', 'poster-title', defaultTitle(), 'title', '榜单标题', value => {
       state.title = value; $('poster-title').value = value;
-      title.style.fontSize = value.length > 22 ? (state.ratio === 'wide' ? '3cqw' : '4.5cqw') : '';
+      title.style.fontSize = titleSize(value);
     });
-    if (title.textContent.length > 22) title.style.fontSize = state.ratio === 'wide' ? '3cqw' : '4.5cqw';
+    title.style.fontSize = titleSize(title.textContent);
     const subtitle = text('div', 'poster-subtitle', '');
     subtitle.append(editable('span', '', `${items.length} ${albumMode ? 'ALBUMS' : 'TRACKS'}`, 'count', '作品数量文案'), editable('span', 'poster-separator', ' / ', 'separator', '分隔文字'), editable('span', '', 'MY YEAR IN MUSIC', 'signature', '署名', value => { state.signature = value; $('poster-signature').value = value; }));
     head.append(editable('div', 'poster-kicker', theme.kicker, 'kicker', '页眉'), title, subtitle);
@@ -280,7 +292,7 @@
       const rankNode = editable('span', 'poster-rank', String(rank).padStart(2, '0'), `${itemKey}:rank`, '排名文案');
       if (artwork?.ornament) frame.append(artImage('theme-art-ornament', artwork.ornament(rank)));
       (artwork?.layers || []).forEach(layer => ({card, slot, frame}[layer.parent] || frame).append(text('span', `theme-art-layer ${layer.className}`, '')));
-      const rankInCaption = state.art === 'text' || artwork?.rankInCaption;
+      const rankInCaption = state.art === 'text' || artwork?.rankInCaption || framed;
       if (!rankInCaption) frame.append(rankNode);
       const badge = ratingNode(item, albumMode, state.art === 'text'); if (badge) frame.append(badge);
       const caption = text('figcaption', 'poster-caption', '');
@@ -569,6 +581,14 @@
       button.addEventListener('click', event => { event.preventDefault(); state.theme = 'seasonal'; state.season = id; save(); render(); }); holder.append(button);
     });
   }
+  function galleryControl() {
+    const holder = $('gallery-variant-choices'); holder.replaceChildren();
+    [['framed', '装裱'], ['simple', '简单']].forEach(([id, name]) => {
+      const button = text('button', 'season-choice', name);
+      button.type = 'button'; button.dataset.variant = id; button.setAttribute('aria-pressed', String(state.galleryVariant === id));
+      button.addEventListener('click', event => { event.preventDefault(); state.galleryVariant = id; save(); render(); }); holder.append(button);
+    });
+  }
   themes.forEach(theme => {
     const button = text('button', `theme-choice theme-choice--${theme.id}`, '');
     button.type = 'button'; button.dataset.theme = theme.id;
@@ -617,7 +637,7 @@
   $('custom-font').addEventListener('input', () => { const id = activeTheme(); state.themeOptions ||= {}; state.themeOptions[id] ||= {}; state.themeOptions[id].font = $('custom-font').value; save(); render(); });
   ['custom-ink', 'custom-accent'].forEach(id => $(id).addEventListener('input', () => { const key = id === 'custom-ink' ? 'ink' : 'accent', themeId = activeTheme(); state.themeOptions ||= {}; state.themeOptions[themeId] ||= {}; state.themeOptions[themeId][key] = $(id).value; save(); render(); }));
   $('custom-image').addEventListener('change', async () => { const file = $('custom-image').files?.[0]; if (!file) return; try { const data = await ChartAssets.normalize(file); addElement({kind:'image', name:file.name, data}); } catch (error) { showStatus(error.message, true); } finally { $('custom-image').value = ''; } });
-  function renderCustomControls() { const id = activeTheme(), options = state.themeOptions?.[id] || {}; $('season-options').hidden = state.theme !== 'seasonal'; seasonControl(); $('custom-font').value = options.font || ''; $('custom-ink').value = options.ink || '#302d26'; $('custom-accent').value = options.accent || '#b34f36'; const list = $('custom-elements'); list.replaceChildren(...(state.customElements || []).map((item, index) => { const row = text('div','custom-element-row',''); const label = text('span','custom-element-name',`${item.kind === 'image' ? '图片' : '文字'} · ${item.name || '未命名'}`); const controls = text('div', 'custom-element-actions', '');
+  function renderCustomControls() { const id = activeTheme(), options = state.themeOptions?.[id] || {}; $('season-options').hidden = state.theme !== 'seasonal'; seasonControl(); $('gallery-options').hidden = state.theme !== 'gallery'; galleryControl(); $('custom-font').value = options.font || ''; $('custom-ink').value = options.ink || '#302d26'; $('custom-accent').value = options.accent || '#b34f36'; const list = $('custom-elements'); list.replaceChildren(...(state.customElements || []).map((item, index) => { const row = text('div','custom-element-row',''); const label = text('span','custom-element-name',`${item.kind === 'image' ? '图片' : '文字'} · ${item.name || '未命名'}`); const controls = text('div', 'custom-element-actions', '');
       const size = document.createElement('input'); size.type='range'; size.min='5'; size.max='70'; size.step='1'; size.value=String(item.width || 24); size.title='大小'; size.setAttribute('aria-label','调整大小'); size.addEventListener('input',()=>{item.width=Number(size.value); const node=document.querySelector(`[data-custom-id="${CSS.escape(item.id)}"]`); if(node) node.style.width=`${item.width}%`;}); size.addEventListener('change',save);
       const rotate = document.createElement('input'); rotate.type='range'; rotate.min='-180'; rotate.max='180'; rotate.step='1'; rotate.value=String(item.rotation || 0); rotate.title='旋转'; rotate.setAttribute('aria-label','调整旋转角度'); rotate.addEventListener('input',()=>{item.rotation=Number(rotate.value); const node=document.querySelector(`[data-custom-id="${CSS.escape(item.id)}"]`); if(node) node.style.transform=`rotate(${item.rotation}deg)`;}); rotate.addEventListener('change',save);
       const layer = document.createElement('select'); layer.title='图层'; layer.setAttribute('aria-label','图层位置'); layer.innerHTML='<option value="top">最上层</option><option value="bottom">最底层</option>'; layer.value=item.layer || ((item.z || 5) <= 1 ? 'bottom' : 'top'); layer.addEventListener('change',()=>{item.layer=layer.value; item.z=layer.value==='top'?20:0; save(); render();});
@@ -691,6 +711,7 @@
   window.loadProjectState = async project => {
     state = {...state, ...project.design};
     if (!Number.isInteger(state.perPage) || state.perPage < 1 || state.perPage > 60) state.perPage = 12;
+    if (!['framed', 'simple'].includes(state.galleryVariant)) state.galleryVariant = 'framed';
     for (const [id, property] of [['chart-type','chartType'],['poster-title','title'],['poster-signature','signature'],['poster-ratio','ratio'],['poster-cover-mode','coverMode'],['poster-labels','labels'],['export-art','art'],['editorial-palette','editorialPalette'],['editorial-bg','editorialBg'],['editorial-accent','editorialAccent']]) {
       const control = $(id); control[control.type === 'checkbox' ? 'checked' : 'value'] = state[property];
     }

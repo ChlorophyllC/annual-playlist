@@ -443,3 +443,20 @@
 .poster--summer.poster-text-only .poster-rank{color:var(--accent);font-weight:800}
 .poster--summer.ratio--wide .poster-head{margin-bottom:2cqw}
 .poster--summer.ratio--wide .poster-title{margin-bottom:2cqw;text-underline-offset:1cqw;text-decoration-thickness:.25cqw}
+
+/* 封面画廊 · 装裱版：封面像冲印出来的照片，序号回到说明行，页眉左右配平。
+   封面在 .poster-cover-slot 内，这里的 cqw 以封面自身宽度为基准，投影随封面缩放。 */
+.poster--framed .poster-head{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:start;margin-bottom:2.4cqw}
+.poster--framed .poster-kicker{grid-column:1;grid-row:1}
+.poster--framed .poster-subtitle{grid-column:2;grid-row:1;padding:1cqw 0 0 2cqw;border-top:1px solid currentColor;text-align:right;font-size:1.05cqw;font-weight:700;letter-spacing:.18em}
+.poster--framed .poster-title{grid-column:1 / -1;grid-row:2;margin:1.6cqw 0 0;text-wrap:balance}
+.poster--framed:not(.poster-text-only) .poster-cover{box-shadow:0 0 0 .35cqw #24201422,0 1.6cqw 3.2cqw #24201430}
+.poster--framed:not(.poster-text-only) .poster-caption{display:grid;grid-template-columns:auto minmax(0,1fr);column-gap:.8cqw;align-content:start;height:3.6cqw}
+.poster--framed:not(.poster-text-only) .poster-caption .poster-rank{position:static;grid-column:1;grid-row:1 / span 2;padding:0;min-width:0;background:none;font-size:1.35cqw;font-weight:400;line-height:1.3;opacity:.55}
+.poster--framed:not(.poster-text-only) .poster-caption .poster-song,.poster--framed:not(.poster-text-only) .poster-caption .poster-artist{grid-column:2;min-width:0}
+.poster--framed:not(.poster-text-only) .poster-caption .poster-rank[contenteditable]:focus{position:static}
+.poster--framed.hide-labels .poster-caption{height:auto;padding-top:.5cqw}
+.poster--framed.ratio--wide .poster-subtitle{font-size:.8cqw;padding-top:.5cqw}
+.poster--framed.ratio--wide .poster-title{margin:.8cqw 0 0}
+.poster--framed.ratio--wide:not(.poster-text-only) .poster-caption{height:3cqw}
+.poster--framed.ratio--wide:not(.poster-text-only) .poster-caption .poster-rank{font-size:1.1cqw}

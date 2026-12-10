@@ -351,6 +351,7 @@ html.is-capturing #poster-mount { width: 780px; }
 .theme-choice--seasonal .theme-swatch__cell:nth-child(4n) { background: #d9edf2; }
 
 /* Each theme-specific block reads as its own group under the theme list. */
+#gallery-options,
 #season-options,
 #editorial-colors,
 .filter-effects {
@@ -362,6 +363,7 @@ html.is-capturing #poster-mount { width: 780px; }
 }
 .season-label { display: block; font-size: 12px; font-weight: 600; color: var(--ink-2); }
 .season-choices { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
+.variant-choices { grid-template-columns: repeat(2, 1fr); }
 .season-choice,
 .filter-choice {
   min-height: 32px;
