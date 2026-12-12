@@ -1,7 +1,6 @@
 (() => {
   const key = 'annual-playlist:design:v1';
   const themes = window.PLAYLIST_THEMES;
-  const formats = {portrait: {columns: 3, rows: 4}, square: {columns: 4, rows: 3}, wide: {columns: 6, rows: 2}};
   let state = {theme: 'gallery', chartType: 'songs', ratio: 'portrait', coverMode: 'square', title: 'SOTY 2026', signature: 'MY YEAR IN MUSIC', labels: true, editorialPalette: 'acid', editorialBg: '#ddf23b', editorialAccent: '#da2578', art: 'covers', ratingEnabled: false, ratingMode: 'stars', ratingLevels: '💣, C, B, A, A+', ratings: {}, filters: [], perPage: 12};
   try { Object.assign(state, JSON.parse(localStorage.getItem(key)) || {}); } catch (_) {}
   if (!Array.isArray(state.filters)) state.filters = [];
@@ -10,11 +9,11 @@
   if (!themes.some(t => t.id === state.theme)) state.theme = themes[0].id;
   if (!seasons.includes(state.season)) state.season = seasons[0];
   if (!['framed', 'simple'].includes(state.galleryVariant)) state.galleryVariant = 'framed';
-  if (!formats[state.ratio]) state.ratio = 'portrait';
+  if (!['portrait','wide','square'].includes(state.ratio)) state.ratio = 'portrait';
   if (!['square', 'fill'].includes(state.coverMode)) state.coverMode = 'square';
   if (!['songs', 'albums'].includes(state.chartType)) state.chartType = 'songs';
   if (!state.textEdits || typeof state.textEdits !== 'object') state.textEdits = {};
-  if (!Number.isInteger(state.perPage) || state.perPage < 1 || state.perPage > 60) state.perPage = 12;
+  normalizePosterLayout(state);
   let sorting = false, selected = new Set(), currentItems = [], openKey = null;
   if (!state.orders) state.orders = {};
   if (!state.ratings || typeof state.ratings !== 'object') state.ratings = {};
@@ -27,20 +26,9 @@
     const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
     path.setAttribute('d', d); svg.append(path); return svg;
   };
-  // Theme material as a decorative, synchronously decoded image node.
-  const artImage = (className, src) => { const image = new Image(); image.className = `theme-art ${className}`; image.alt = ''; image.decoding = 'sync'; image.draggable = false; image.src = src; return image; };
   function save() { try { localStorage.setItem(key, JSON.stringify(state)); } catch (_) { showStatus('本地保存失败，请下载工程文件备份', true); } }
-  // Cover pages follow the per-page setting; text-only pages keep their own grid.
-  // A page is a fixed canvas, so a larger count widens the grid instead of
-  // stacking more rows: covers keep their size and the last row is never ragged.
-  function layout() {
-    if (state.art === 'text') { const columns = state.ratio === 'wide' ? 3 : 2; return {columns, rows: 12, count: columns * 12}; }
-    const base = formats[state.ratio];
-    const ideal = Math.sqrt(state.perPage * base.columns / base.rows);
-    const divisors = [];
-    for (let candidate = 2; candidate <= 12; candidate++) if (state.perPage % candidate === 0) divisors.push(candidate);
-    const columns = divisors.length ? divisors.reduce((best, candidate) => Math.abs(candidate - ideal) < Math.abs(best - ideal) ? candidate : best) : base.columns;
-    return {columns, rows: Math.max(1, Math.ceil(state.perPage / columns)), count: state.perPage};
+  function layout(number = page) {
+    return posterLayout(state, currentItems.length, number);
   }
   function editKey() { return String(data.playlist.id) + (state.chartType === 'albums' ? ':albums' : ''); }
   function edits() {
@@ -58,9 +46,11 @@
       title: state.title, signature: state.signature,
       items: [...data.items], coverOverrides: {...(data.coverOverrides || {})},
       sourceCount: data.sourceCount, count: data.playlist.count,
+      rangeStart:data.rangeStart, rangeEnd:data.rangeEnd, hasMore:data.hasMore,
     };
   }
   function syncHistory() {
+    window.dispatchEvent(new Event('history-changed'));
     const undo = $('history-undo'), redo = $('history-redo');
     if (undo) { undo.disabled = historyBusy || !past.length; undo.title = past.length ? `撤销：${past[past.length - 1].label}（Ctrl/Cmd + Z）` : '撤销（Ctrl/Cmd + Z）'; }
     if (redo) { redo.disabled = historyBusy || !future.length; redo.title = future.length ? `重做：${future[future.length - 1].label}（Ctrl/Cmd + Shift + Z）` : '重做（Ctrl/Cmd + Shift + Z）'; }
@@ -92,6 +82,8 @@
     data.items = [...snapshot.items];
     data.coverOverrides = {...snapshot.coverOverrides};
     data.sourceCount = snapshot.sourceCount; data.playlist.count = snapshot.count;
+    data.rangeStart = snapshot.rangeStart; data.rangeEnd = snapshot.rangeEnd; data.hasMore = snapshot.hasMore;
+    syncImportRange(data);
     selected.clear(); openKey = null;
     save();
     await window.updateImportedData(data);
@@ -136,8 +128,7 @@
       const base = document.createElementNS('http://www.w3.org/2000/svg', 'path');
       base.setAttribute('d', 'm12 2 3.1 6.3 7 .0-5.1 4.9 1.2 7-6.2-3.3-6.2 3.3 1.2-7L2 8.3l7-.0z');
       const fill = base.cloneNode(); fill.classList.add('rating-star-fill');
-      // Set the crop inline, not just via .is-full/.is-half class rules: SnapDOM
-      // does not reliably capture a class-selector clip-path on an SVG child.
+      // Preserve the fractional star when the SVG is nested inside the exported page.
       const fraction = score >= index ? 1 : score >= index - .5 ? .5 : 0;
       fill.style.clipPath = `inset(0 ${(1 - fraction) * 100}% 0 0)`;
       shape.append(base, fill); star.append(shape);
@@ -146,18 +137,10 @@
       container.append(star);
     }
   }
-  function scaleRatingBadges(poster) {
-    const width = poster.getBoundingClientRect().width;
-    if (width) poster.style.setProperty('--rating-unit', `${width * 0.0135}px`);
-  }
-  const ratingResizeObserver = new ResizeObserver(() => {
-    const poster = $('poster-mount').firstElementChild;
-    if (poster) scaleRatingBadges(poster);
-  });
-  ratingResizeObserver.observe($('poster-mount'));
-  function ratingNode(item, albumMode, compact = false) {
+  function ratingNode(item, albumMode, compact = false, list = false) {
     const value = rating(item, albumMode);
-    if (!state.ratingEnabled || value == null || value === '') return null;
+    if (!state.ratingEnabled || !state.showScore || value == null || value === '') return null;
+    if (list) return text('span', 'directory-rating', state.ratingMode === 'stars' ? '★ ' + value : String(value));
     const node = text('span', `poster-rating${compact ? ' poster-rating--text' : ''}`, '');
     if (state.ratingMode === 'stars') {
       const numeric = Number(value);
@@ -186,6 +169,12 @@
     }
     return wrap;
   }
+  function syncSongField(node, field, value) {
+    if (!node.closest('.poster') || !/:(name|artist)$/.test(field)) return;
+    const mirror = $('songs').querySelector(`[data-field="${CSS.escape(field)}"]`);
+    if (mirror) mirror.textContent = value;
+    if (filterText) applyFilter();
+  }
   function editable(tag, className, fallback, field, label, onChange) {
     const node = text(tag, className, edits()[field] ?? fallback);
     node.contentEditable = sorting ? 'false' : 'plaintext-only';
@@ -193,11 +182,14 @@
     node.setAttribute('aria-label', `编辑${label}`);
     node.setAttribute('aria-multiline', 'false');
     node.dataset.placeholder = label;
+    node.dataset.field = field;
     node.spellcheck = false;
     let original, before;
     const commit = () => {
       const value = node.textContent.replace(/[\r\n]+/g, ' ');
+      if (value === (edits()[field] ?? fallback)) return;
       edits()[field] = value;
+      syncSongField(node, field, value);
       if (onChange) onChange(value);
       save();
     };
@@ -242,101 +234,45 @@
     $('list-sort-toggle').setAttribute('aria-pressed', String(sorting));
     $('sort-bar').hidden = !sorting;
     $('list-filter-wrap').hidden = sorting;
-    $('poster-per-page').disabled = state.art === 'text';
+
     $('sort-info').textContent = '拖动条目或右侧把手即可调整顺序，勾选可多选；聚焦把手后按 ↑ / ↓ 也能移动。修改即时保存。';
     $('album-summary').hidden = !albumMode;
     $('album-summary').textContent = `从 ${data.items.length} 首歌曲提取 ${items.length} 张专辑，按首次出现排序。${chart.unresolved.length ? `${chart.unresolved.length} 首缺少专辑信息，未纳入专辑榜；可在下方导入列表查看。` : ''}${items.some(item => item.artistSource === 'tracks') ? '部分音乐人来自已导入歌曲，可能不是完整专辑署名，可点击修改。' : ''}`;
     $('poster-title').value = edits().title ?? defaultTitle();
+    window.updateWorkspaceStatus?.($('poster-title').value, state.chartType, items.length, !imported);
     $('poster-signature').value = edits().signature ?? 'MY YEAR IN MUSIC';
-    const config = window.THEMES?.[selectedTheme];
-    const theme = config ? {...themes.find(t => t.id === selectedTheme), id: selectedTheme, name: config.name, kicker: config.kicker} : themes.find(t => t.id === selectedTheme) || themes[0];
-    const artwork = config?.artwork && state.art !== 'text' ? config.artwork : null;
-    const framed = theme.id === 'gallery' && state.galleryVariant === 'framed';
-    const format = layout(), count = format.count;
+    const {count} = layout();
     const pages = Math.max(1, Math.ceil(items.length / count));
     page = Math.max(0, Math.min(page, pages - 1));
     document.querySelectorAll('.theme-choice').forEach(button => button.setAttribute('aria-pressed', String(button.dataset.theme === state.theme)));
-    const poster = text('article', `poster poster--${theme.id} ratio--${state.ratio} covers--${state.coverMode}${framed ? ' poster--framed' : ''}${state.labels || state.art === 'text' ? '' : ' hide-labels'}${state.art === 'text' ? ' poster-text-only' : ''}`, '');
-    const custom = state.themeOptions?.[theme.id] || {};
-    if (custom.font) poster.classList.add(`font-${custom.font}`);
-    if (custom.ink) poster.style.setProperty('--ink', custom.ink);
-    if (custom.accent) poster.style.setProperty('--accent', custom.accent);
-    if (state.theme === 'editorial') { poster.style.setProperty('--paper', state.editorialBg); poster.style.setProperty('--accent', state.editorialAccent); }
-    if (custom.accent) poster.style.setProperty('--custom-accent', custom.accent);
-    if (custom.ink) poster.style.setProperty('--ink', custom.ink);
-    // Keep seasonal artwork as regular image nodes. CSS background images are
-    // rendered in the live preview but are not embedded reliably by SnapDOM
-    // in Safari, mobile browsers, and Edge exports.
-    if (config?.artwork?.background) poster.append(artImage('theme-art-background', config.artwork.background));
+    $('tab-library').textContent = albumMode ? '专辑' : '歌曲';
+    $('gallery-spacing').hidden = selectedTheme !== 'gallery';
+    const format = layout();
+    syncGallery();
+    $('gallery-gap').disabled = !format.classicGrid || state.gridGap !== 'auto';
+    $('gallery-size').disabled = !format.classicGrid;
     $('editorial-colors').hidden = selectedTheme !== 'editorial';
     renderCustomControls();
-    poster.style.setProperty('--columns', format.columns);
-    poster.style.setProperty('--rows', format.rows);
-    const head = text('div', 'poster-head', '');
-    const title = editable('h2', 'poster-title', defaultTitle(), 'title', '榜单标题', value => {
-      state.title = value; $('poster-title').value = value;
-      title.style.fontSize = titleSize(value);
-    });
-    title.style.fontSize = titleSize(title.textContent);
-    const subtitle = text('div', 'poster-subtitle', '');
-    subtitle.append(editable('span', '', `${items.length} ${albumMode ? 'ALBUMS' : 'TRACKS'}`, 'count', '作品数量文案'), editable('span', 'poster-separator', ' / ', 'separator', '分隔文字'), editable('span', '', 'MY YEAR IN MUSIC', 'signature', '署名', value => { state.signature = value; $('poster-signature').value = value; }));
-    head.append(editable('div', 'poster-kicker', theme.kicker, 'kicker', '页眉'), title, subtitle);
-    const grid = text('div', 'poster-grid', '');
-    items.slice(page * count, (page + 1) * count).forEach((item, index) => {
-      const rank = page * count + index + 1;
-      const card = text('figure', 'poster-item', '');
-      const slot = text('div', 'poster-cover-slot', '');
-      const frame = text('div', 'poster-cover', '');
-      frame.append(text('span', 'cover-placeholder', '♪'));
-      if (artwork?.frame) frame.append(artImage('theme-art-frame', artwork.frame(rank)));
-      const url = item.album?.cover;
-      if (state.art !== 'text' && url && (/^https?:\/\//.test(url) || /^data:image\//.test(url))) {
-        const image = new Image(); image.alt = item.album?.name || item.name || '专辑封面'; image.referrerPolicy = 'no-referrer';
-        image.addEventListener('error', () => { image.style.visibility = 'hidden'; }); image.src = url; frame.append(image);
-      }
-      const itemKey = albumMode ? `album:${item.id}` : `item:${item.id}:${item.position ?? rank}`;
-      const rankNode = editable('span', 'poster-rank', String(rank).padStart(2, '0'), `${itemKey}:rank`, '排名文案');
-      if (artwork?.ornament) { const source = artwork.ornament(rank); if (source) frame.append(artImage('theme-art-ornament', source)); }
-      (artwork?.layers || []).forEach(layer => ({card, slot, frame}[layer.parent] || frame).append(text('span', `theme-art-layer ${layer.className}`, '')));
-      const rankInCaption = state.art === 'text' || artwork?.rankInCaption || framed;
-      if (!rankInCaption) frame.append(rankNode);
-      const badge = ratingNode(item, albumMode, state.art === 'text'); if (badge) frame.append(badge);
-      const caption = text('figcaption', 'poster-caption', '');
-      if (rankInCaption) caption.append(rankNode);
-      const name = item.name || `未匹配歌曲 ${item.id}`;
-      caption.append(editable('div', 'poster-song', name, `${itemKey}:name`, albumMode ? '专辑名' : '歌名'), editable('div', 'poster-artist', (item.artists || []).map(a => a.name).join(' / ') || '待补全', `${itemKey}:artist`, '音乐人'));
-      slot.append(frame);
-      card.title = `${rank}. ${name}${albumMode ? ` · 歌单内 ${item.tracks.length} 首：${item.tracks.map(track => track.name).join(' / ')}` : ''}`; card.append(slot, caption); grid.append(card);
-    });
-    const footer = text('div', 'poster-footer', '');
-    footer.append(editable('span', '', 'SELECTED WITH LOVE', 'footer', '页脚'), editable('span', '', `${String(page + 1).padStart(2, '0')} / ${String(pages).padStart(2, '0')}`, `page:${page}`, '当前页码文案'));
-    poster.append(head, grid, footer); $('poster-mount').replaceChildren(poster);
-    // The stage sizes the preview from the poster aspect ratio, so narrow
-    // screens keep the whole poster visible instead of cropping it.
-    document.documentElement.style.setProperty('--poster-ar', state.ratio === 'square' ? 1 : state.ratio === 'wide' ? 16 / 9 : .75);
-
-    // Apply theme decorations using new theme system
-    if (window.applyTheme && window.THEMES && window.THEMES[theme.id]) {
-      const activeFilters = state.filters || [];
-      window.applyTheme(poster, theme.id, activeFilters);
-    }
-
-    scaleRatingBadges(poster);
-    (state.customElements || []).forEach(element => {
-      if (element.scope === 'page' && Number(element.page) !== page + 1) return;
-      const node = element.kind === 'text' ? text('div', 'custom-poster-element custom-poster-text', element.text || '') : new Image();
-      if (element.kind !== 'text' && !element.data) return;
-      if (element.selected) node.classList.add('is-selected');
-      node.dataset.customId = element.id;
-      if (element.kind !== 'text') { node.src = element.data; node.alt = element.name || '自定义装饰'; node.draggable = false; }
-      node.style.left = `${element.x ?? 8}%`; node.style.top = `${element.y ?? 28}%`; node.style.width = `${element.width ?? 24}%`; node.style.height = element.height ? `${element.height}%` : (element.kind === 'text' ? 'auto' : 'auto'); node.style.minHeight = element.kind === 'text' ? '2.5cqw' : '4cqw'; node.style.zIndex = String(Math.max(10, element.z ?? 5)); node.style.transform = `rotate(${element.rotation || 0}deg)`;
-      if (element.kind === 'text') { node.style.color = element.color || 'var(--ink)'; node.style.fontFamily = element.font || ''; }
-      poster.append(node); installCustomElement(node, element, poster);
-    });
-    $('page-info').textContent = items.length ? `第 ${page + 1} / ${pages} 页 · 每页最多 ${count} ${albumMode ? '张' : '首'}` : '暂无可展示的作品';
+    syncLayoutControls(format);
+    const poster = makePage(page, false, format);
+    $('poster-mount').replaceChildren(poster);
+    window.posterView?.layout(state.ratio);
+    const unit = albumMode ? '张' : '首';
+    $('page-info').textContent = !items.length ? '暂无可展示的作品'
+      : state.perPage === 'all' && state.art !== 'text' ? `单页 · 共 ${count} ${unit}`
+      : `第 ${page + 1} / ${pages} 页 · 每页最多 ${count} ${unit}`;
+    $('page-info').dataset.short = items.length ? `${page + 1} / ${pages}` : '0 / 0';
     $('page-prev').disabled = page === 0; $('page-next').disabled = page === pages - 1;
     if (!options.skipList) renderList(items, albumMode);
     $('preview-source').textContent = `${imported ? '你的歌单' : '示例歌单'} / ${data.playlist.name}`;
+  }
+  function makePage(number, exporting, format) {
+    return buildPoster({
+      state, items: currentItems, page: number, format,
+      pages: Math.max(1, Math.ceil(currentItems.length / format.count)),
+      albumMode: state.chartType === 'albums', selectedTheme: activeTheme(),
+      exporting, defaultTitle, titleSize, editable, ratingNode, installCustomElement, imported
+    });
   }
   function updateSelection(value) {
     selected = value;
@@ -401,7 +337,7 @@
   }
   function renderList(items, albumMode) {
     $('result').hidden = false;
-    $('playlist-name').textContent = `${data.playlist.name} · ${albumMode ? '专辑榜' : '歌曲榜'}`;
+    $('playlist-name').textContent = edits().title ?? data.playlist.name;
     $('summary').textContent = `原始歌单 ${data.playlist.count} 首 · 当前 ${items.length} ${albumMode ? '张专辑' : '首歌曲'} · 与预览同步`;
     const cards = items.map((item, index) => {
       const card = text('article', 'song', '');
@@ -419,10 +355,11 @@
       image.addEventListener('error', () => { image.removeAttribute('src'); }, {once: true});
       cover.append(image, text('span', 'cover-hint', '更换封面'));
       const info = text('div', 'song-info', '');
-      const field = albumMode ? `album:${item.id}` : `item:${item.id}:${item.position ?? index + 1}`;
+      const field = albumMode ? `album:${item.id}` : `item:${item.id}:${item.localId ?? item.position ?? index + 1}`;
       // Editing here writes the same fields the poster reads, so the preview
       // follows without rebuilding the row the caret is in.
       const refresh = () => render({skipList: true});
+      info.addEventListener('focusout', () => { if (filterText) applyFilter(); });
       info.append(
         editable('div', 'song-name', item.name ?? `未匹配歌曲 ${item.id}`, `${field}:name`, albumMode ? '专辑名' : '歌名', refresh),
         editable('div', 'artist', (item.artists || []).map(a => a.name).join(' / '), `${field}:artist`, '音乐人', refresh)
@@ -439,9 +376,12 @@
       const setCover = async (cover, source = '') => {
         const before = contentSnapshot();
         data.coverOverrides ||= {};
-        data.coverOverrides[chartItemKey(item, state.chartType)] = {data: cover, source};
-        await window.updateImportedData(data);
+        const key = chartItemKey(item, state.chartType);
+        if (!cover && !source) delete data.coverOverrides[key];
+        else data.coverOverrides[key] = {data: cover, source};
+        const stored = window.updateImportedData(data);
         record('更换封面', before);
+        await stored;
       };
       file.addEventListener('change', async () => {
         const selectedFile = file.files?.[0]; if (!selectedFile) return;
@@ -467,7 +407,7 @@
         remove.disabled = true;
         try {
           await window.deleteChartItem(item, albumMode);
-          showStatus(`已删除${albumMode ? '专辑' : '歌曲'}「${item.name || item.id}」`);
+
         } catch (error) { remove.disabled = false; showStatus(error.message || '删除失败', true); }
       });
       const setOpen = open => {
@@ -526,7 +466,7 @@
   });
   function setSorting(value) {
     if (sorting === value) return;
-    sorting = value; selected.clear(); openKey = null;
+    sorting = value; window.posterView.sortMode(value); selected.clear(); openKey = null;
     if (sorting) { filterText = ''; filterInput.value = ''; }
     render();
   }
@@ -557,9 +497,14 @@
       });
     } else {
       const collator = new Intl.Collator(['zh-CN', 'en'], {numeric: true, sensitivity: 'base'});
+      const sortValue = item => {
+        const prefix = albumMode ? `album:${item.id}` : `item:${item.id}:${item.localId ?? item.position}`;
+        return method === 'artist'
+          ? edits()[`${prefix}:artist`] ?? (item.artists || []).map(x => x.name).join(' ')
+          : edits()[`${prefix}:name`] ?? item.name ?? '';
+      };
       ordered.sort((a, b) => {
-        const av = method === 'artist' ? (a.artists || []).map(x => x.name).join(' ') : a.name || '';
-        const bv = method === 'artist' ? (b.artists || []).map(x => x.name).join(' ') : b.name || '';
+        const av = sortValue(a), bv = sortValue(b);
         return collator.compare(av, bv) || original.get(chartItemKey(a, state.chartType)) - original.get(chartItemKey(b, state.chartType));
       });
     }
@@ -654,10 +599,10 @@
     node.addEventListener('pointerdown', event => { if (event.button !== 0) return; event.preventDefault(); state.customElements.forEach(item => { item.selected = item.id === element.id; }); const start = {x: event.clientX, y: event.clientY, left: element.x ?? 72, top: element.y ?? 8}; node.setPointerCapture(event.pointerId); const move = e => { const rect = poster.getBoundingClientRect(); element.x = Math.max(0, Math.min(100 - (element.width || 18), start.left + (e.clientX - start.x) / rect.width * 100)); element.y = Math.max(0, Math.min(100 - 8, start.top + (e.clientY - start.y) / rect.height * 100)); node.style.left = `${element.x}%`; node.style.top = `${element.y}%`; }; const end = () => { node.releasePointerCapture?.(event.pointerId); node.removeEventListener('pointermove', move); node.removeEventListener('pointerup', end); save(); render(); }; node.addEventListener('pointermove', move); node.addEventListener('pointerup', end); });
     node.addEventListener('dblclick', () => { const value = element.kind === 'text' ? window.prompt('修改装饰文字', element.text || '') : null; if (value != null) { element.text = value; element.name = value.slice(0,20); save(); render(); } });
   }
-  [['chart-type', 'chartType'], ['poster-title', 'title'], ['poster-signature', 'signature'], ['poster-ratio', 'ratio'], ['poster-cover-mode', 'coverMode'], ['poster-labels', 'labels'], ['export-art', 'art'], ['editorial-palette', 'editorialPalette'], ['editorial-bg', 'editorialBg'], ['editorial-accent', 'editorialAccent']].forEach(([id, property]) => {
+  [['chart-type', 'chartType'], ['poster-title', 'title'], ['poster-signature', 'signature'], ['poster-ratio', 'ratio'], ['poster-cover-mode', 'coverMode'], ['export-art', 'art'], ['editorial-palette', 'editorialPalette'], ['editorial-bg', 'editorialBg'], ['editorial-accent', 'editorialAccent']].forEach(([id, property]) => {
     const control = $(id), checkbox = control.type === 'checkbox';
     control[checkbox ? 'checked' : 'value'] = state[property];
-    control.addEventListener('input', () => { state[property] = control[checkbox ? 'checked' : 'value']; const palettes = {acid:['#ddf23b','#da2578'],coral:['#ff604d','#7ee5ff'],violet:['#7e4be8','#f4ea3a'],mint:['#9be7c4','#a62662']};
+    control.addEventListener('input', () => { state[property] = control[checkbox ? 'checked' : 'value']; const palettes = {acid:['#ddf23b','#da2578'],coral:['#ff604d','#7ee5ff'],violet:['#7e4be8','#f4ea3a'],mint:['#9be7c4','#a62662'],linen:['#eee2cf','#9d4336'],mist:['#ccdbe1','#25475e'],sage:['#ced7c5','#265343']};
       if (property === 'editorialPalette' && palettes[state.editorialPalette]) { [state.editorialBg, state.editorialAccent] = palettes[state.editorialPalette]; $('editorial-bg').value = state.editorialBg; $('editorial-accent').value = state.editorialAccent; }
       if (['editorialBg','editorialAccent'].includes(property)) { state.editorialPalette = 'custom'; $('editorial-palette').value = 'custom'; }
       if (property === 'chartType' || property === 'art') { page = 0; selected.clear(); } if (data && ['title', 'signature'].includes(property)) edits()[property] = state[property]; save(); render(); });
@@ -668,35 +613,85 @@
     control.addEventListener('focus', () => { before = contentSnapshot(); });
     control.addEventListener('blur', () => { record(`修改${label}`, before); before = null; });
   });
-  function syncPerPageControl() {
-    const select = $('poster-per-page'), value = String(state.perPage);
-    if (![...select.options].some(option => option.value === value)) { const option = document.createElement('option'); option.value = value; option.textContent = value; select.append(option); }
-    select.value = value;
+  const galleryDefaults = {margin: 3.5, gap: 1.6, size: 100};
+  function syncGallery() {
+    for (const [key, fallback] of Object.entries(galleryDefaults)) {
+      const input = $('gallery-' + key);
+      input.value = key === 'margin' ? galleryMargin(state) : state.galleryLayout?.[key] ?? fallback;
+      $(key + '-value').textContent = input.value + '%';
+    }
   }
-  syncPerPageControl();
-  $('poster-per-page').addEventListener('change', () => { state.perPage = Number($('poster-per-page').value) || 12; page = 0; save(); render(); showStatus(`每页 ${state.perPage} 项，共 ${Math.max(1, Math.ceil(currentItems.length / state.perPage))} 页。`); });
+  for (const key of Object.keys(galleryDefaults)) {
+    $('gallery-' + key).addEventListener('input', event => {
+      state.galleryLayout = {...state.galleryLayout, [key]: Number(event.target.value)};
+      syncGallery(); save(); render({skipList:true});
+    });
+  }
+  $('gallery-reset').addEventListener('click', () => {
+    state.galleryLayout = {}; syncGallery(); save(); render({skipList:true});
+  });
+  syncGallery();
+  const layoutFields = {
+    'list-order':'listOrder', 'list-columns':'listColumns', 'poster-ranks':'showRanks',
+    'cover-ranks':'coverRanks', 'show-score':'showScore', 'poster-grid-mode':'gridMode', 'poster-gap':'gridGap'
+  };
+  function syncLayoutControls(format) {
+    const isText = state.art === 'text';
+    $('poster-info').value = isText ? 'text' : state.infoMode;
+    $('export-art').value = state.art;
+    $('list-settings').hidden = !format.list;
+    $('cover-settings').hidden = isText;
+    $('cover-ranks-label').hidden = !format.list || !state.showRanks;
+    $('show-score-label').hidden = !state.ratingEnabled;
+    $('poster-per-page').disabled = isText;
+    for (const [id, key] of Object.entries(layoutFields)) {
+      const node = $(id);
+      node[node.type === 'checkbox' ? 'checked' : 'value'] = state[key];
+    }
+    const select = $('poster-per-page'), value = String(state.perPage);
+    if (![...select.options].some(option => option.value === value)) select.add(new Option(value + ' 项',value));
+    select.value = value;
+    const parts = [isText ? `纯文字每页 ${format.count} 项` : `${format.columns} 列 × ${format.rows} 行`];
+    if (format.list) parts.push(`${format.below ? '下方' : '右侧'}名单 ${format.listColumns} 列`);
+    parts.push(`共 ${Math.max(1, Math.ceil(currentItems.length / format.count))} 页`);
+    const dense = format.count > 100 || (format.list && format.listRows > 50);
+    $('layout-summary').textContent = parts.join(' · ') + (dense ? '。文字较小，建议分栏或分页。' : '');
+  }
+  for (const [id, key] of Object.entries(layoutFields)) {
+    $(id).addEventListener('change', ({target}) => {
+      state[key] = target.type === 'checkbox' ? target.checked : target.value;
+      save(); render({skipList:true});
+    });
+  }
+  $('poster-info').addEventListener('change', ({target}) => {
+    const first = page * layout().count;
+    state.art = target.value === 'text' ? 'text' : 'covers';
+    if (state.art === 'covers') {
+      state.infoMode = target.value;
+      state.labels = target.value === 'caption';
+    }
+    page = Math.floor(first / layout().count);
+    save(); render({skipList:true});
+  });
+  $('poster-per-page').addEventListener('change', ({target}) => {
+    state.perPage = target.value === 'all' ? 'all' : Number(target.value);
+    page = 0; save(); render({skipList:true});
+  });
   $('page-prev').addEventListener('click', () => { page--; render(); });
   $('page-next').addEventListener('click', () => { page++; render(); });
-  window.captureChartPages = (all, capture) => {
-    if (!data || !currentItems.length) throw new Error('请先导入可展示的作品');
+  window.captureChartPages = all => {
     document.activeElement?.blur();
-    const originalPage = page;
-    const format = layout();
-    const pageCount = Math.ceil(currentItems.length / format.count);
-    const snapshots = [];
-    const title = edits().title ?? defaultTitle();
-    try {
-      for (const number of all ? Array.from({length: pageCount}, (_, i) => i) : [page]) {
-        page = number; render();
-        snapshots.push({page: number + 1, ...capture($('poster-mount').firstElementChild)});
-      }
-    } finally { page = originalPage; render(); }
-    return {title, snapshots};
+    if (!currentItems.length) throw new Error('请先导入可展示的作品');
+    const count = Math.ceil(currentItems.length / layout().count);
+    const numbers = all ? Array.from({length: count}, (_, i) => i) : [page];
+    return {
+      title: edits().title ?? defaultTitle(), ratio: state.ratio,
+      snapshots: numbers.map(i => {
+        const format = layout(i);
+        return {page:i + 1, poster:makePage(i, true, format), layout:format};
+      })
+    };
   };
-  // Export needs to switch the live poster to each page in turn so SnapDOM
-  // captures the right DOM, then restore whatever the user was viewing.
-  window.getPosterPage = () => page;
-  window.setPosterPage = value => { page = value; render(); };
   $('reset-poster-text').addEventListener('click', () => {
     if (!data) return;
     const before = contentSnapshot();
@@ -709,30 +704,55 @@
     for (const id of [String(event.detail), `${event.detail}:albums`]) { delete state.orders[id]; delete state.textEdits[id]; }
     save(); window.chartHistory.reset();
   });
-  window.addEventListener('playlist-loaded', event => { data = event.detail; if (data.preferredType) { state.chartType = data.preferredType; $('chart-type').value = state.chartType; } imported = true; page = 0; selected.clear(); if (state.playlistId !== data.playlist.id) { state.title = data.playlist.name; state.playlistId = data.playlist.id; $('poster-title').value = state.title; save(); } window.chartHistory.reset(); render(); });
-  window.addEventListener('playlist-updated', event => { if (data?.playlist.id === event.detail.playlist.id) { data = event.detail; render(); } });
+  window.addEventListener('playlist-loaded', event => {
+    data = event.detail;
+    filterText = filterInput.value = '';
+    openKey = null;
+    if (data.preferredType) state.chartType = $('chart-type').value = data.preferredType;
+    imported = true;
+    page = 0;
+    selected.clear();
+    if (state.playlistId !== data.playlist.id) {
+      state.title = data.playlist.name;
+      state.playlistId = data.playlist.id;
+      save();
+    }
+    window.chartHistory.reset();
+    render();
+  });
+  window.addEventListener('playlist-updated', event => { if (data?.playlist.id === event.detail.playlist.id) { data = event.detail; imported = true; render(); } });
   window.addEventListener('playlist-cleared', () => { imported = false; data = sample; page = 0; selected.clear(); render(); });
-  fetch('sample-playlist.json').then(response => { if (!response.ok) throw new Error('sample'); return response.json(); }).then(value => { sample = value; if (!imported) { data = sample; render(); } }).catch(() => { if (!imported) $('preview-source').textContent = '请导入歌单以开始预览'; });
+  fetch('sample-playlist.json').then(response => { if (!response.ok) throw new Error('sample'); return response.json(); }).then(value => { sample = value; if (!imported) { data = sample; render(); window.showSamplePosters(value.items); } }).catch(() => { if (!imported) $('preview-source').textContent = '请导入歌单以开始预览'; });
+  window.hasUserChart = () => imported;
   window.getProjectState = () => { document.activeElement?.blur(); return {playlist: structuredClone(data), design: structuredClone(state)}; };
   window.loadProjectState = async project => {
-    state = {...state, ...project.design};
-    if (!Number.isInteger(state.perPage) || state.perPage < 1 || state.perPage > 60) state.perPage = 12;
+    const design = {...project.design};
+    normalizePosterLayout(design);
+    state = {...state, galleryLayout:{}, ...design};
+    syncGallery();
     if (!['framed', 'simple'].includes(state.galleryVariant)) state.galleryVariant = 'framed';
-    for (const [id, property] of [['chart-type','chartType'],['poster-title','title'],['poster-signature','signature'],['poster-ratio','ratio'],['poster-cover-mode','coverMode'],['poster-labels','labels'],['export-art','art'],['editorial-palette','editorialPalette'],['editorial-bg','editorialBg'],['editorial-accent','editorialAccent']]) {
+    for (const [id, property] of [['chart-type','chartType'],['poster-title','title'],['poster-signature','signature'],['poster-ratio','ratio'],['poster-cover-mode','coverMode'],['export-art','art'],['editorial-palette','editorialPalette'],['editorial-bg','editorialBg'],['editorial-accent','editorialAccent']]) {
       const control = $(id); control[control.type === 'checkbox' ? 'checked' : 'value'] = state[property];
     }
-    syncPerPageControl();
     renderCustomControls();
     $('rating-enabled').checked = Boolean(state.ratingEnabled); $('rating-settings').hidden = !state.ratingEnabled;
     $('rating-mode').value = state.ratingMode === 'levels' ? 'levels' : 'stars'; $('rating-levels').value = state.ratingLevels || '💣, C, B, A, A+';
     window.chartHistory.reset();
     save(); await window.updateImportedData(project.playlist, true);
   };
+  window.appendChartPage = async result => {
+    const before = contentSnapshot();
+    const stored = window.updateImportedData(result);
+    record('追加歌单', before);
+    await stored;
+  };
   window.addChartItem = async entry => {
     const before = contentSnapshot();
-    data.items.push({...entry, position: data.items.length}); data.sourceCount = data.items.length; data.playlist.count = data.items.length;
-    await window.updateImportedData(data);
+    data.items.push({...entry, localId: crypto.randomUUID(), position: data.items.length});
+    if (String(data.playlist.id).startsWith('manual:')) data.sourceCount = data.playlist.count = data.items.length;
+    const stored = window.updateImportedData(data);
     record('添加作品', before);
+    await stored;
   };
   window.deleteChartItem = async (item, albumMode = false) => {
     if (!data?.items) return;
@@ -747,13 +767,12 @@
       });
       removedKeys.add(chartItemKey(item, 'albums'));
     } else {
-      const index = data.items.findIndex(track => String(track.id) === String(item.id) && Number(track.position) === Number(item.position));
+      const index = data.items.findIndex(track => chartItemKey(track, 'songs') === chartItemKey(item, 'songs'));
       if (index < 0) return;
       data.items.splice(index, 1);
       removedKeys.add(chartItemKey(item, 'songs'));
     }
-    data.sourceCount = data.items.length;
-    data.playlist.count = data.items.length;
+    if (String(data.playlist.id).startsWith('manual:')) data.sourceCount = data.playlist.count = data.items.length;
     if (data.coverOverrides) for (const key of removedKeys) {
       delete data.coverOverrides[key];
       delete data.coverOverrides[key.replace(/^song:/, 'album:')];
@@ -763,9 +782,11 @@
       const id = `${data.playlist.id}${chartType === 'albums' ? ':albums' : ''}`;
       state.orders[id] = (state.orders[id] || []).filter(key => !removedKeys.has(key));
     }
-    await window.updateImportedData(data);
+    save();
+    const stored = window.updateImportedData(data);
     record('删除作品', before);
     window.dispatchEvent(new CustomEvent('chart-deleted', {detail: {name: item.name || item.id}}));
+    await stored;
   };
   if (window.EyeDropper) {
     $('pick-color').hidden = false;
@@ -777,7 +798,7 @@
     const chart = chartData();
     const items = applyChartOrder(chart.items, state.orders[editKey()] || [], state.chartType);
     return {title: edits().title ?? defaultTitle(), type: state.chartType, items: items.map((item, index) => {
-      const itemKey = albumMode ? `album:${item.id}` : `item:${item.id}:${item.position ?? index + 1}`;
+      const itemKey = albumMode ? `album:${item.id}` : `item:${item.id}:${item.localId ?? item.position ?? index + 1}`;
       return {rank: index + 1, name: edits()[`${itemKey}:name`] ?? item.name ?? `未匹配歌曲 ${item.id}`, artists: edits()[`${itemKey}:artist`] ?? (item.artists || []).map(a => a.name).join(' / '), album: edits()[`${itemKey}:album`] ?? item.album?.name ?? '', sourceId: item.id};
     }), unresolved: chart.unresolved};
   };

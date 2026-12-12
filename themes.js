@@ -5,7 +5,9 @@
 const PLAYLIST_THEMES = [
   {id: 'gallery', name: '封面画廊', caption: '经典画廊风格'},
   {id: 'editorial', name: '出版物', caption: '杂志编辑风格'},
-  {id: 'seasonal', name: '季节主题', caption: '春夏秋冬'}
+  {id: 'seasonal', name: '季节主题', caption: '春夏秋冬'},
+  {id: 'vinyl', name: '黑胶目录', caption: '唱片店精选'},
+  {id: 'swiss', name: '瑞士网格', caption: '国际主义排版'}
 ];
 
 // Seasons shown under the seasonal theme picker, in display order.
@@ -25,6 +27,17 @@ const THEMES = {
     availableFilters: ['vintage', 'grain', 'halftone']
   },
 
+  vinyl: {
+    name: '黑胶目录', kicker: 'RECORD CLUB    /    STEREO',
+    artwork: {rankInCaption:true, layers:[{className:'vinyl-disc',parent:'slot'}]},
+    decorations: []
+  },
+  swiss: {
+    name: '瑞士网格', kicker: 'MUSIK   /   INDEX',
+    artwork: {rankInCaption:true},
+    decorations: []
+  },
+
   editorial: {
     name: '出版物',
     kicker: 'EDITORIAL SELECTION',
@@ -38,7 +51,7 @@ const THEMES = {
   },
 
   // Seasonal themes may declare `artwork`: material images rendered as real
-  // <img>/<span> nodes by design.js (not CSS backgrounds) so SnapDOM embeds
+  // <img>/<span> nodes by design.js (not CSS backgrounds) so the exporter embeds
   // them in Safari, mobile and Edge exports.
   //   background: poster-wide image
   //   frame(rank) / ornament(rank): per-card images inside the cover; return ''

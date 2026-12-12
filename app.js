@@ -41,7 +41,14 @@ function setupTabs(tablist, tabSelector) {
       tab.setAttribute('aria-selected', String(selected));
       tab.tabIndex = selected ? 0 : -1;
       const panel = document.getElementById(tab.getAttribute('aria-controls'));
-      if (panel) panel.hidden = !selected;
+      if (panel && tab.dataset.tab !== 'library') panel.hidden = !selected;
+    }
+    if (tablist.classList.contains('panel__tabs')) {
+      document.body.dataset.panel = name;
+      if (matchMedia('(max-width:899px)').matches) {
+        window.scrollTo(0, 0);
+        if (name !== 'library' && document.body.classList.contains('sorting-mode')) $('#list-browse').click();
+      }
     }
   };
   tablist.addEventListener('click', event => {
@@ -51,10 +58,11 @@ function setupTabs(tablist, tabSelector) {
   tablist.addEventListener('keydown', event => {
     const step = event.key === 'ArrowRight' ? 1 : event.key === 'ArrowLeft' ? -1 : 0;
     if (!step) return;
-    const index = tabs.indexOf(document.activeElement);
+    const visible = tabs.filter(tab => tab.getClientRects().length);
+    const index = visible.indexOf(document.activeElement);
     if (index < 0) return;
     event.preventDefault();
-    const next = tabs[(index + step + tabs.length) % tabs.length];
+    const next = visible[(index + step + visible.length) % visible.length];
     next.focus();
     activate(nameOf(next));
   });
@@ -62,11 +70,16 @@ function setupTabs(tablist, tabSelector) {
   return activate;
 }
 const activateAddTab = setupTabs($('.dialog__tabs'), '[data-add-tab]');
-setupTabs($('.panel__tabs'), '[data-tab]');
+const selectPanel = setupTabs($('.panel__tabs'), '[data-tab]');
+matchMedia('(max-width:899px)').addEventListener('change', event => {
+  if (!event.matches && document.body.dataset.panel === 'library') selectPanel('chart');
+  if (event.matches && document.body.classList.contains('sorting-mode')) selectPanel('library');
+});
 
 const addDialog = $('#add-dialog');
 function openAdd(tab = 'netease') {
   activateAddTab(tab);
+  $('#manual-status').textContent = '';
   if (!addDialog.open) addDialog.showModal();
 }
 $('#open-add').addEventListener('click', () => openAdd());
@@ -77,11 +90,12 @@ addDialog.addEventListener('click', event => {
 // Every entry point exports with the settings currently shown in the panel.
 // Switching tabs here would move the user away from what they were editing.
 $('#export-primary').addEventListener('click', event => window.runExport(event.currentTarget));
-$('#mobile-export').addEventListener('click', event => window.runExport(event.currentTarget));
+
 
 function closeWelcome() { welcome.hidden = true; }
 function showWelcome(hasDraft) {
   welcome.hidden = false;
+  $('#welcome-art').hidden = hasDraft;
   $('#welcome-first').hidden = hasDraft;
   $('#welcome-existing').hidden = !hasDraft;
   $('#welcome-title').textContent = hasDraft ? '发现上次的榜单' : '把这一年的音乐，整理成你的榜单。';
@@ -91,17 +105,24 @@ $('#welcome-import').addEventListener('click', () => { closeWelcome(); openAdd('
 $('#welcome-new').addEventListener('click', () => { closeWelcome(); openAdd('new'); $('#new-title').focus(); });
 $('#welcome-enter').addEventListener('click', closeWelcome);
 $('#welcome-clear').addEventListener('click', async () => { await ChartAssets.clear(); localStorage.removeItem(savedKey); location.reload(); });
-$('#mobile-save').addEventListener('click', () => $('#project-export').click());
+$('#welcome-demo').addEventListener('click', closeWelcome);
 
 const undoBar = $('#undo-bar');
 let undoTimer;
 window.addEventListener('chart-deleted', event => {
   $('#undo-message').textContent = `已删除「${event.detail.name}」`;
+  status.hidden = true;
   undoBar.hidden = false;
   clearTimeout(undoTimer);
   undoTimer = setTimeout(() => { undoBar.hidden = true; }, 8000);
 });
-$('#undo-delete').addEventListener('click', () => { undoBar.hidden = true; window.chartHistory.undo(); });
+// The restore action belongs to one specific delete. Retire it as soon as
+// a different operation reaches the top of the history.
+window.addEventListener('history-changed', () => { undoBar.hidden = true; });
+$('#undo-delete').addEventListener('click', () => {
+  if (!undoBar.hidden) window.chartHistory.undo();
+  undoBar.hidden = true;
+});
 
 // Undo/redo covers chart content: text, order, ratings, covers and the list.
 $('#history-undo').addEventListener('click', () => window.chartHistory.undo());
@@ -128,6 +149,7 @@ function showStatus(message, error = false) {
   const dialogStatus = document.querySelector('dialog[open] .dialog__status');
   if (dialogStatus) { dialogStatus.textContent = message; dialogStatus.classList.toggle('is-error', error); return; }
   clearTimeout(statusTimer);
+  if (!undoBar.hidden) undoBar.hidden = true;
   statusText.textContent = message; status.hidden = false;
   status.classList.toggle('error', error);
   statusTimer = setTimeout(() => { status.hidden = true; }, error ? 12000 : 8000);
@@ -147,40 +169,67 @@ function clearBusy(node) {
   if ('disabled' in node) node.disabled = false;
 }
 function setSaveState(text, error = false) { const node = $('#workspace-save'); node.textContent = text; node.classList.toggle('is-error', error); }
-function updateWorkspaceStatus(data) {
-  const name = $('#workspace-name'), meta = $('#workspace-meta');
-  if (!data?.playlist) { name.textContent = '准备开始'; meta.textContent = '选择导入歌单或从零开始'; return; }
-  const count = data.items?.length || 0;
-  const type = data.preferredType === 'albums' ? '专辑榜' : '歌曲榜';
-  name.textContent = data.playlist.name || '未命名歌单';
-  meta.textContent = `${type} · ${count} 项 · 可继续编辑`;
-}
+window.updateWorkspaceStatus = (name, chartType, count, sample) => {
+  $('#workspace-name').textContent = name || '未命名榜单';
+  $('#workspace-meta').textContent = `${sample ? '示例 · ' : ''}${chartType === 'albums' ? '专辑榜' : '歌曲榜'} · ${count} 项`;
+};
 window.updateImportedData = async (data, replace = false) => {
   // Keep the draft usable even when device storage is full; report the failure.
   window.dispatchEvent(new CustomEvent(replace ? 'playlist-loaded' : 'playlist-updated', {detail: data}));
   try { setSaveState('正在保存…'); await ChartAssets.store(data); setSaveState('已保存'); }
   catch (_) { setSaveState('保存失败', true); showStatus('设备空间不足或浏览器禁止保存，请下载工程文件备份。', true); throw new Error('自动保存失败，请下载工程文件'); }
 };
+// Only remote source rows participate in pagination. Older projects stored
+// manual/search entries with a source but without a localId.
+function mergePlaylistPage(previous, incoming) {
+  const local = [], remote = new Map();
+  for (const item of previous.items) {
+    if (item.localId || item.kind || item.source) local.push(item);
+    else remote.set(Number(item.position), item);
+  }
+  for (const item of incoming.items) remote.set(Number(item.position), item);
+  const items = [...remote.values()].sort((a, b) => a.position - b.position).concat(local);
+  return {...previous, ...incoming, items, coverOverrides: previous.coverOverrides};
+}
+function syncImportRange(data) {
+  nextButton.disabled = !ChartAssets.localServer() || !data.hasMore;
+  if (data.hasMore) {
+    startInput.value = data.rangeEnd + 1;
+    endInput.value = Math.min(data.rangeEnd + 100, data.sourceCount);
+  }
+}
+window.addEventListener('playlist-loaded', event => {
+  const data = event.detail;
+  if (data.hasMore && /^\d+$/.test(String(data.playlist.id))) {
+    input.value = 'https://music.163.com/playlist?id=' + data.playlist.id;
+  }
+  syncImportRange(data);
+});
 async function importPlaylist(append = false) {
   const start = Math.max(1, Number(startInput.value) || 1), end = Math.max(start, Number(endInput.value) || start + 99);
   if (end - start + 1 > 100) { showStatus('每次最多导入 100 首，请调整起止位置。', true); return; }
+  let hasMore = !nextButton.disabled;
   const trigger = append ? nextButton : importButton;
   setBusy(trigger, `正在读取 ${start}–${end}…`);
   importButton.disabled = nextButton.disabled = true;
-  let hasMore = true;
   try {
     const response = await fetch(ChartAssets.api('api/import'), {cache:'no-store',method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({url:input.value,start,end})});
     const data = await response.json(); if (!response.ok) throw new Error(data.error || '导入失败');
     let result = data;
     const previous = window.getProjectState().playlist;
-    if (append && previous?.playlist?.id === data.playlist.id) {
-      const existing = new Map(previous.items.map(item => [Number(item.position), item]));
-      data.items.forEach(item => existing.set(Number(item.position), item));
-      result = {...data, items: [...existing.values()].sort((a,b) => a.position - b.position)};
-    } else window.dispatchEvent(new CustomEvent('playlist-refresh', {detail: data.playlist.id}));
-    await window.updateImportedData(result, true); updateWorkspaceStatus(result);
+    if (append) {
+      if (!previous || previous.playlist.id !== data.playlist.id) {
+        throw new Error('当前榜单与链接不一致，请用原歌单链接继续导入。');
+      }
+      result = mergePlaylistPage(previous, data);
+    } else {
+      if (window.hasUserChart() && previous.items.length && !confirm('导入指定区间会替换当前榜单。要继续吗？')) return;
+      window.dispatchEvent(new CustomEvent('playlist-refresh', {detail: data.playlist.id}));
+    }
+    if (append) await window.appendChartPage(result);
+    else await window.updateImportedData(result, true);
     hasMore = data.hasMore;
-    if (hasMore) { startInput.value = data.rangeEnd + 1; endInput.value = Math.min(data.rangeEnd + 100, data.sourceCount); }
+    syncImportRange(result);
     showStatus(`已读取第 ${data.rangeStart}–${data.rangeEnd} 首，匹配 ${data.items.filter(x=>x.matched).length} 首；当前已保存 ${result.items.length} 首。${hasMore ? '可以继续导入下一页。' : '已到歌单末尾。'}`);
   } catch (error) { showStatus(error.message, true); } finally {
     clearBusy(trigger);
@@ -204,7 +253,7 @@ window.draftReady = (async () => {
   try {
     let data = await ChartAssets.restore();
     if (!data) { data = JSON.parse(localStorage.getItem(savedKey) || 'null'); if (data) { await ChartAssets.store(data); localStorage.removeItem(savedKey); } }
-    if (data) { updateWorkspaceStatus(data); window.dispatchEvent(new CustomEvent('playlist-loaded', {detail: data})); showStatus('已恢复上次草稿（保存在此设备）。'); setSaveState('已保存'); showWelcome(true); }
+    if (data) { window.dispatchEvent(new CustomEvent('playlist-loaded', {detail: data})); showStatus('已恢复上次草稿（保存在此设备）。'); setSaveState('已保存'); showWelcome(true); }
     else showWelcome(false);
   } catch (_) { showStatus('浏览器未能读取本地草稿，仍可导入工程文件。', true); }
 })();

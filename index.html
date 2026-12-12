@@ -16,16 +16,18 @@
     })();
   </script>
   <link rel="stylesheet" href="app.css" />
-  <link rel="stylesheet" href="poster.css" />
+  <link rel="stylesheet" id="poster-style" href="poster.css" />
 </head>
 <body>
   <section id="welcome" class="welcome" hidden aria-labelledby="welcome-title">
     <div class="welcome-card">
+      <div id="welcome-art" aria-hidden="true"></div>
       <p class="eyebrow">ANNUAL PLAYLIST / START HERE</p>
       <h2 id="welcome-title">把这一年的音乐，整理成你的榜单。</h2>
       <p id="welcome-copy">选择已有歌单，或从零开始添加歌曲和专辑。</p>
-      <div id="welcome-first" class="welcome-actions"><button id="welcome-import" class="primary" type="button">导入网易云歌单</button><button id="welcome-new" class="ghost" type="button">从零开始</button></div>
+      <div id="welcome-first" class="welcome-actions"><button id="welcome-import" class="primary" type="button">导入网易云歌单</button><button id="welcome-new" class="ghost" type="button">从零开始</button><button id="welcome-demo" type="button">体验示例</button></div>
       <div id="welcome-existing" class="welcome-actions" hidden><button id="welcome-enter" class="primary" type="button">进入上次榜单</button><button id="welcome-clear" class="ghost" type="button">清空缓存并重新开始</button></div>
+      <div class="hint welcome-browser">建议使用桌面版 Chrome 制作和导出高清海报。</div>
     </div>
   </section>
 
@@ -82,6 +84,15 @@
             <span id="page-info" aria-live="polite"></span>
             <button id="page-next" class="ghost" type="button" aria-label="下一页">›</button>
           </div>
+          <div class="view-tools" role="group" aria-label="画布视图">
+            <button id="zoom-out" aria-label="缩小" title="缩小">−</button>
+            <button id="zoom-fit" title="适应窗口 · 放大后按空格拖动或触摸平移">适应窗口</button>
+            <button id="zoom-in" aria-label="放大" title="放大">+</button>
+            <button id="fullscreen" aria-label="全屏预览" title="全屏预览" aria-pressed="false">
+              <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M2 6V2h4m4 0h4v4m0 4v4h-4m-4 0H2v-4"/></svg>
+            </button>
+            <button id="collapse-preview" aria-label="收起预览" aria-expanded="true">⌃</button>
+          </div>
         </div>
       </div>
     </div>
@@ -91,6 +102,7 @@
         <button type="button" role="tab" id="tab-chart" data-tab="chart" aria-controls="panel-chart" aria-selected="true">榜单</button>
         <button type="button" role="tab" id="tab-theme" data-tab="theme" aria-controls="panel-theme" aria-selected="false">主题</button>
         <button type="button" role="tab" id="tab-layout" data-tab="layout" aria-controls="panel-layout" aria-selected="false">排版</button>
+        <button type="button" role="tab" id="tab-library" data-tab="library" aria-controls="result" aria-selected="false">歌曲</button>
         <button type="button" role="tab" id="tab-export" data-tab="export" aria-controls="panel-export" aria-selected="false">导出</button>
       </div>
 
@@ -119,10 +131,19 @@
           <h3 class="group-label">风格</h3>
           <div id="theme-options" class="theme-options"></div>
           <div id="gallery-options" hidden><span class="season-label">画廊版式</span><div id="gallery-variant-choices" class="season-choices variant-choices" role="group" aria-label="封面画廊版式"></div></div>
+          <div id="gallery-spacing">
+            <label for="gallery-margin">画布留白 <output id="margin-value"></output></label>
+            <input id="gallery-margin" type="range" min="2" max="7" step=".5" value="3.5">
+            <label for="gallery-gap">格子间距 <output id="gap-value"></output></label>
+            <input id="gallery-gap" type="range" min=".6" max="3" step=".2" value="1.6">
+            <label for="gallery-size">说明字号 <output id="size-value"></output></label>
+            <input id="gallery-size" type="range" min="85" max="130" step="5" value="100">
+            <button type="button" id="gallery-reset" class="ghost">恢复默认排版</button>
+          </div>
           <div id="season-options" hidden><span class="season-label">选择季节</span><div id="season-choices" class="season-choices" role="group" aria-label="季节主题"></div></div>
           <div id="editorial-colors" hidden>
             <label for="editorial-palette">杂志撞色</label>
-            <select id="editorial-palette"><option value="acid">黄绿 / 桃红</option><option value="coral">珊瑚红 / 天蓝</option><option value="violet">紫罗兰 / 柠檬黄</option><option value="mint">薄荷绿 / 莓红</option><option value="custom">自定义</option></select>
+            <select id="editorial-palette"><option value="acid">黄绿 / 桃红</option><option value="coral">珊瑚红 / 天蓝</option><option value="violet">紫罗兰 / 柠檬黄</option><option value="mint">薄荷绿 / 莓红</option><option value="linen">亚麻 / 砖红</option><option value="mist">雾蓝 / 墨蓝</option><option value="sage">鼠尾草 / 森林绿</option><option value="custom">自定义</option></select>
             <div class="color-pickers"><label>底色<input id="editorial-bg" type="color" value="#ddf23b"></label><label>强调色<input id="editorial-accent" type="color" value="#da2578"></label></div>
             <button id="pick-color" class="ghost" type="button" hidden>从屏幕取强调色</button>
           </div>
@@ -150,13 +171,44 @@
           <h3 class="group-label">画布</h3>
           <label for="poster-ratio">画布比例</label>
           <select id="poster-ratio"><option value="portrait">3:4 · 竖版海报</option><option value="square">1:1 · 方形封面</option><option value="wide">16:9 · 横版画面</option></select>
+          <label for="poster-info">作品信息</label>
+          <select id="poster-info">
+            <option value="caption">封面下方</option>
+            <option value="list">独立名单</option>
+            <option value="none">仅封面</option>
+            <option value="text">纯文字</option>
+          </select>
+          <div id="list-settings" class="layout-options" hidden>
+            <label for="list-order">名单内容</label>
+            <select id="list-order">
+              <option value="title">作品名 — 音乐人</option>
+              <option value="artist">音乐人 — 作品名</option>
+              <option value="name">仅作品名</option>
+            </select>
+            <label for="list-columns">名单列数</label>
+            <select id="list-columns"><option value="auto">自动分栏</option><option value="1">单列</option><option value="2">双列</option><option value="3">三列</option><option value="4">四列</option></select>
+          </div>
           <label for="poster-per-page">每页数量</label>
-          <select id="poster-per-page"><option value="6">6 项</option><option value="9">9 项</option><option value="12">12 项</option><option value="16">16 项</option><option value="20">20 项</option><option value="24">24 项</option><option value="30">30 项</option><option value="36">36 项</option></select>
-          <p class="hint">页面会按数量自动排成完整的格子，不会留下空行。纯文字画面固定为每页 24 项（横版 36 项）。</p>
-          <label for="poster-cover-mode">封面显示</label>
-          <select id="poster-cover-mode"><option value="square">1:1 方形 · 完整显示</option><option value="fill">填满格子 · 居中裁切</option></select>
-          <label class="check-label"><input id="poster-labels" type="checkbox" checked> 显示作品名与音乐人</label>
-          <p class="hint">封面显示方式不改变画布比例。排名按歌单原顺序，完整榜单自动分页。</p>
+          <select id="poster-per-page">
+            <option value="all">全部放在一页</option>
+            <option value="6">6 项</option><option value="9">9 项</option><option value="12">12 项</option>
+            <option value="16">16 项</option><option value="20">20 项</option><option value="24">24 项</option>
+            <option value="25">25 项</option><option value="30">30 项</option><option value="36">36 项</option>
+            <option value="49">49 项</option><option value="50">50 项</option><option value="64">64 项</option>
+            <option value="81">81 项</option><option value="100">100 项</option>
+          </select>
+          <p id="layout-summary" class="hint" aria-live="polite"></p>
+          <div id="cover-settings" class="layout-options">
+            <label for="poster-grid-mode">封面排列</label>
+            <select id="poster-grid-mode"><option value="even">等大网格</option><option value="featured">分级 · 放大前几项</option></select>
+            <label for="poster-gap">封面间距</label>
+            <select id="poster-gap"><option value="auto">跟随版式</option><option value="0">无缝拼贴</option><option value="2">紧凑</option><option value="5">标准</option><option value="9">宽松</option></select>
+            <label for="poster-cover-mode">封面显示</label>
+            <select id="poster-cover-mode"><option value="square">1:1 方形 · 完整显示</option><option value="fill">填满格子 · 居中裁切</option></select>
+          </div>
+          <label class="check-label"><input id="poster-ranks" type="checkbox" checked> 显示序号</label>
+          <label class="check-label" id="cover-ranks-label" hidden><input id="cover-ranks" type="checkbox"> 封面也显示序号</label>
+          <label class="check-label" id="show-score-label" hidden><input id="show-score" type="checkbox" checked> 在海报上显示评分</label>
           <h3 class="group-label">文字</h3>
           <p class="hint">点击海报中的文字即可修改，按 Enter 完成，Esc 撤销本次修改。修改排名文字不会移动歌曲。</p>
           <button id="reset-poster-text" class="ghost" type="button">恢复当前榜单默认文字</button>
@@ -167,12 +219,13 @@
           <label for="export-format">图片格式</label>
           <select id="export-format"><option value="png">PNG · 无损图片</option><option value="jpeg">JPG · 较小文件</option></select>
           <label for="export-quality">分辨率</label>
-          <select id="export-quality"><option value="1600">普通 · 长边 1600 px</option><option value="3200" selected>高清 · 长边 3200 px</option></select>
+          <select id="export-quality"><option value="1600">普通 · 长边 1600 px</option><option value="3200" selected>高清 · 长边 3200 px</option><option value="4800">超清 · 长边 4800 px</option></select>
           <label for="export-scope">导出范围</label>
           <select id="export-scope"><option value="current">当前页</option><option value="all">全部分页 · ZIP 下载</option></select>
           <label for="export-art">画面内容</label>
-          <select id="export-art"><option value="covers">封面与文字</option><option value="text">纯文字 · 保留主题</option></select>
+          <select id="export-art"><option value="covers">按排版显示封面</option><option value="text">纯文字 · 保留主题</option></select>
           <button id="export-button" class="export-button primary" type="button">导出图片 ↓</button>
+          <p class="hint">高清导出建议使用桌面版 Chrome。手机上建议先选 3200 px。</p>
           <div id="export-downloads"></div>
 
           <h3 class="group-label">工程与备份</h3>
@@ -224,8 +277,22 @@
   </main>
 
   <section id="status" class="status" hidden role="status" aria-live="polite"><span id="status-text"></span><button id="status-close" type="button" aria-label="关闭提示">×</button></section>
-  <div id="undo-bar" class="undo-bar" hidden><span id="undo-message"></span><button id="undo-delete" type="button">撤销</button></div>
+  <div id="undo-bar" role="status" class="undo-bar" hidden><span id="undo-message"></span><button id="undo-delete" type="button">撤销</button></div>
 
+  <dialog id="cover-warning" class="dialog" aria-labelledby="cover-warning-title">
+    <form method="dialog">
+      <div class="dialog__head"><h2 id="cover-warning-title"></h2></div>
+      <div class="dialog__body dialog-section">
+        <p>以下封面重试后仍未加载。可以再试一次，或返回编辑并上传本地图片。</p>
+        <ul id="cover-warning-items"></ul>
+        <div class="cover-warning-actions">
+          <button value="retry" class="primary" autofocus>重试缺失封面</button>
+          <button value="cancel" class="ghost">返回编辑</button>
+          <button value="skip" class="ghost">本页保留空位</button>
+        </div>
+      </div>
+    </form>
+  </dialog>
   <dialog id="add-dialog" class="dialog" aria-labelledby="add-dialog-title">
     <div class="dialog__head">
       <h2 id="add-dialog-title">添加与导入</h2>
@@ -269,7 +336,7 @@
     </div>
   </dialog>
 
-  <nav class="mobile-actions" aria-label="快速操作"><button id="mobile-save" type="button">保存工程</button><button id="mobile-export" type="button">导出图片</button></nav>
+
 
   <script src="assets.js"></script>
   <script>window.ANNUAL_PLAYLIST_ANALYTICS_TOKEN = '9af46092addc4ee9a75877b8e319dee3';</script>
@@ -277,10 +344,12 @@
   <script src="themes.js"></script>
   <script src="albums.js"></script>
   <script src="sorting.js"></script>
+  <script src="layout.js"></script>
+  <script src="poster.js"></script>
+  <script src="view.js"></script>
   <script src="design.js"></script>
   <script src="app.js"></script>
-  <script src="https://cdn.jsdelivr.net/npm/@zumer/snapdom@3.2.0/dist/snapdom.min.js" defer></script>
-  <script src="export.js"></script>
+  <script src="export.js?v=canvas-covers-1"></script>
   <script src="text-export.js"></script>
   <script src="project.js"></script>
   <script src="manual.js"></script>

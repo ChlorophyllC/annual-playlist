@@ -4,7 +4,7 @@ from pathlib import Path
 from playwright.sync_api import sync_playwright
 
 with sync_playwright() as p:
- b=p.chromium.launch(); page=b.new_page(viewport={'width':390,'height':844})
+ b=p.chromium.launch(channel='chrome'); page=b.new_page(viewport={'width':390,'height':844})
  page.goto('http://127.0.0.1:8000');page.wait_for_selector('.poster-item')
  assert page.locator('.panel-section:not([hidden])').count()==1
  assert page.evaluate('document.documentElement.scrollWidth <= innerWidth')

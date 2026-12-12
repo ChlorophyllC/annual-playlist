@@ -1,6 +1,7 @@
-"""Run with local server and Playwright Chromium/WebKit installed."""
+"""Run with local server and Playwright and Google Chrome installed."""
 import base64,json,struct,zlib,zipfile
 from playwright.sync_api import sync_playwright
+from browser_config import browsers
 
 def chunk(t,d):return struct.pack('>I',len(d))+t+d+struct.pack('>I',zlib.crc32(t+d))
 cover=b'\x89PNG\r\n\x1a\n'+chunk(b'IHDR',struct.pack('>IIBBBBB',8,8,8,2,0,0,0))+chunk(b'IDAT',zlib.compress((b'\0'+bytes([210,20,80])*8)*8))+chunk(b'IEND',b'')
@@ -16,8 +17,8 @@ def open_add(page,tab):
  page.wait_for_timeout(60)
 
 with sync_playwright() as p:
- for engine in [p.chromium,p.webkit]:
-  b=engine.launch();page=b.new_page(viewport={'width':1400,'height':1100},accept_downloads=True)
+ for engine, b in browsers(p):
+  page=b.new_page(viewport={'width':1400,'height':1100},accept_downloads=True)
   errors=[];page.on('pageerror',lambda e:errors.append(str(e)));page.on('dialog',lambda d:d.accept())
   page.route('**/api/cover?*',lambda r:r.fulfill(content_type='image/png',body=cover))
   page.route('https://*.music.126.net/**',lambda r:r.fulfill(content_type='image/png',body=cover))
@@ -27,7 +28,7 @@ with sync_playwright() as p:
   assert page.locator('.poster img').count()==0
   with page.expect_download() as d:page.locator(reveal(page,'#export-button')).click()
   raw=open(d.value.path(),'rb').read();assert struct.unpack('>II',raw[16:24])== (1200,1600)
-  if engine.name=='chromium':open('/tmp/text-poster.png','wb').write(raw)
+  if engine in ('chrome','chromium'):open('/tmp/text-poster.png','wb').write(raw)
   open_add(page,'new');page.locator('#new-title').fill('离线专辑');page.locator('#new-type').select_option('albums');page.locator('#new-chart').click();page.wait_for_function("document.querySelectorAll('.poster-item').length===0");page.wait_for_function("!document.querySelector('#add-dialog').open")
   open_add(page,'manual');page.locator('#manual-name').fill('独立专辑');page.locator('#manual-artist').fill('艺术家');page.locator('#manual-cover').set_input_files({'name':'cover.png','mimeType':'image/png','buffer':cover});page.locator('#manual-form button').click();page.wait_for_selector('.poster-item')
   assert page.locator('.poster-song').first.inner_text()=='独立专辑'
@@ -53,14 +54,16 @@ with sync_playwright() as p:
   assert len(open(out.value.path(),'rb').read())>1000
   with fresh.expect_download() as out:fresh.locator(reveal(fresh,'#text-export-button')).click()
   assert '独立专辑' in open(out.value.path(),encoding='utf8').read()
-  # Missing cover is permitted in project and image exports.
+  # Image exports require an explicit choice to keep a failed remote cover blank.
   fresh.evaluate("window.addChartItem({id:'missing',kind:'album',matched:true,name:'无封面',artists:[],album:{id:'missing',name:'无封面',cover:'https://p1.music.126.net/missing.jpg'}})")
   fresh.wait_for_function("document.querySelectorAll('.poster-item').length===2")
-  with fresh.expect_download() as out:fresh.locator(reveal(fresh,'#export-button')).click()
+  fresh.locator(reveal(fresh,'#export-button')).click()
+  fresh.wait_for_selector('#cover-warning[open]')
+  assert '无封面' in fresh.locator('#cover-warning-items').inner_text()
+  with fresh.expect_download() as out:fresh.click('#cover-warning button[value=skip]')
   assert '未取得' in fresh.locator('#status-text').inner_text()
   with fresh.expect_download() as out:fresh.locator(reveal(fresh,'#project-export')).click()
   with zipfile.ZipFile(out.value.path()) as archive:
    missing=json.loads(archive.read('project.json'));assert missing['playlist']['items'][-1]['album']['cover']=='https://p1.music.126.net/missing.jpg'
   assert not [e for e in errors if 'cloudflareinsights' not in e],errors
-  print('PASS',engine.name,'compact image, manual album, upload override, palette, IndexedDB reload, offline project, TXT, incomplete cover export',flush=True)
-  b.close()
+  print('PASS',engine,'compact image, manual album, upload override, palette, IndexedDB reload, offline project, TXT, incomplete cover export',flush=True)

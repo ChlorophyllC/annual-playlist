@@ -11,9 +11,9 @@
   }
   $('new-chart').addEventListener('click',async()=>{
     const existing=window.getProjectState();
-    if(existing.playlist?.items.length&&!confirm('新建会替换当前草稿。已下载工程文件备份，继续新建？'))return;
+    if(window.hasUserChart()&&existing.playlist?.items.length&&!confirm('新建会替换当前草稿。要继续吗？'))return;
     const title=$('new-title').value.trim()||'我的音乐榜单';
-    await window.loadProjectState({playlist:{playlist:{id:'manual:'+crypto.randomUUID(),name:title,count:0},items:[],sourceCount:0},design:{...existing.design,chartType:$('new-type').value,title}});
+    await window.loadProjectState({playlist:{playlist:{id:'manual:'+crypto.randomUUID(),name:title,count:0},items:[],sourceCount:0},design:{...existing.design,chartType:$('new-type').value,title,ratings:{},orders:{},textEdits:{},customElements:[]}});
     $('add-dialog').close();
     showStatus('空白榜单已创建，搜索或自行填写作品即可开始。');
   });

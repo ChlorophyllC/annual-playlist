@@ -1,5 +1,5 @@
 function chartItemKey(item, type) {
-  return type === 'albums' ? `album:${item.id}` : `song:${item.id}:${item.position}`;
+  return type === 'albums' ? `album:${item.id}` : `song:${item.id}:${item.localId ?? item.position}`;
 }
 function applyChartOrder(items, order, type) {
   const positions = new Map(order.map((key, index) => [key, index]));

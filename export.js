@@ -4,67 +4,193 @@
   let downloadURL;
   let running = false;
 
-  // Only cover URLs are needed ahead of capture, to prefetch art through
-  // ChartAssets (covers may be cross-origin and need CORS-safe copies).
-  function coverURLs(poster) {
-    const includeCovers = document.getElementById('export-art')?.value !== 'text';
-    const images = includeCovers ? [...poster.querySelectorAll('.poster-cover img')].map(image => ({url: image.src})) : [];
-    return {images};
+  function askAboutCovers(page, images) {
+    const dialog = document.getElementById('cover-warning');
+    document.getElementById('cover-warning-title').textContent =
+      `第 ${page} 页有 ${images.length} 张封面未加载`;
+    document.getElementById('cover-warning-items').replaceChildren(...images.map(img => {
+      const item = document.createElement('li');
+      item.textContent = img.dataset.entry;
+      return item;
+    }));
+    dialog.returnValue = 'cancel'; // Escape must never reuse an earlier skip.
+    return new Promise(resolve => {
+      dialog.addEventListener('close', () => resolve(dialog.returnValue), {once:true});
+      dialog.showModal();
+    });
   }
 
-  async function snapdomExport(poster, longEdge, format, covers) {
-    const snap = window.snapdom || window.snapDOM;
-    if (typeof snap !== 'function') throw new Error('snapdom 未加载');
-    const images = [...poster.querySelectorAll('img')];
-    const original = images.map(image => ({image, src: image.getAttribute('src'), crossOrigin: image.getAttribute('crossorigin')}));
-    const originalTransform = poster.style.transform;
-    const originalTransformOrigin = poster.style.transformOrigin;
+  async function prepareCovers(page, coverEdge, trigger) {
+    const images = [...page.poster.querySelectorAll('img[data-cover]')];
+    const covers = new Map();
+    const urls = [...new Set(images.map(img => img.dataset.cover))];
+    let pending = urls;
+    while (pending.length) {
+      let next = 0, completed = 0;
+      await Promise.all(Array.from({length: Math.min(4, pending.length)}, async () => {
+        while (next < pending.length) {
+          const url = pending[next++];
+          try { covers.set(url, await ChartAssets.cover(url, coverEdge)); }
+          catch { /* Keep failed entries pending until the user decides. */ }
+          setBusy(trigger, `封面 ${++completed}/${pending.length}`);
+        }
+      }));
+      pending = pending.filter(url => !covers.has(url));
+      if (!pending.length) break;
+      const missing = images.filter(img => !covers.has(img.dataset.cover));
+      const action = await askAboutCovers(page.page, missing);
+      if (action === 'retry') continue;
+      if (action !== 'skip') return null;
+      for (const img of missing) img.remove();
+      return {covers, skipped: missing.length};
+    }
+    return {covers, skipped: 0};
+  }
+
+  // Measure the export page itself, including its selected scale. A shadow
+  // root keeps editor styles, zoom and screen size out of these coordinates.
+  function measureCovers(root, images, scale) {
+    if (!images.length) return [];
+    const host = document.createElement('div');
+    host.style.cssText = 'position:fixed;inset:0;opacity:0;overflow:hidden;pointer-events:none';
+    host.inert = true;
+    host.attachShadow({mode:'closed'}).append(root);
+    document.body.append(host);
     try {
-      for (const image of images) {
-        const source = image.currentSrc || image.src;
-        if (covers.has(source)) { image.crossOrigin = 'anonymous'; image.src = covers.get(source); }
+      // SVG layout snaps hairlines at 1x, even on Retina displays. Match
+      // that rounding before measuring: fractional header/footer borders
+      // otherwise shift the grid by a pixel on high-DPR WebKit.
+      if (devicePixelRatio !== 1) {
+        const borders = [];
+        for (const node of root.querySelectorAll('.poster, .poster *')) {
+          const css = getComputedStyle(node);
+          for (const side of ['Top', 'Right', 'Bottom', 'Left']) {
+            const key = 'border' + side + 'Width';
+            const value = parseFloat(css[key]);
+            if (value > 0 && !Number.isInteger(value)) borders.push([node, key, Math.max(1, Math.floor(value))]);
+          }
+        }
+        for (const [node, key, px] of borders) node.style[key] = px + 'px';
       }
-      await Promise.all(images.map(image => image.decode?.().catch(() => {}) || Promise.resolve()));
-      await document.fonts.ready;
-      const bounds = poster.getBoundingClientRect();
-      if (!bounds.width || !bounds.height) throw new Error('海报尺寸无效');
-      // Keep the CSS layout at its preview size. Passing explicit output
-      // dimensions makes snapdom rasterize the complete SVG at the requested
-      // resolution, so cqw and fixed-pixel styles retain the same proportions.
-      const rasterScale = longEdge / Math.max(bounds.width, bounds.height);
-      const targetWidth = Math.max(1, Math.round(bounds.width * rasterScale));
-      const targetHeight = Math.max(1, Math.round(bounds.height * rasterScale));
-      // Scale the rendered element as a whole while capturing. This keeps
-      // cqw and fixed-pixel declarations in the same proportion and makes
-      // Safari's intermediate SVG raster use the final resolution.
-      poster.style.transformOrigin = 'top left';
-      poster.style.transform = `scale(${rasterScale})`;
-      await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
-      const captureOptions = {
-        scale: 1,
-        dpr: 1,
-        backgroundColor: getComputedStyle(poster).backgroundColor,
-        embedFonts: true,
-        embedImages: true
-      };
-      const result = await snap(poster, captureOptions);
-      const canvas = result instanceof HTMLCanvasElement
-        ? result
-        : await result.toCanvas?.({width: targetWidth, height: targetHeight, dpr: 1});
-      if (!(canvas instanceof HTMLCanvasElement)) throw new Error('snapdom 未返回画布');
-      const mime = format === 'jpeg' ? 'image/jpeg' : 'image/png';
-      const actualLongEdge = Math.max(canvas.width, canvas.height);
-      if (actualLongEdge < longEdge * .95) throw new Error(`导出分辨率不足（${actualLongEdge}px，目标 ${longEdge}px）`);
-      return await new Promise((resolve, reject) => canvas.toBlob(value => value ? resolve(value) : reject(new Error('snapdom 图片编码失败')), mime, .94));
+      const origin = root.getBoundingClientRect();
+      return images.map(img => {
+        const rect = img.getBoundingClientRect();
+        const css = getComputedStyle(img);
+        const transform = getComputedStyle(img.parentElement).transform;
+        const matrix = transform === 'none' ? null : new DOMMatrix(transform);
+        // In the summer theme, the bounding rect includes the sleeve's
+        // rotation. Its center is unchanged, but use the unrotated size.
+        // Snap shared edges in the poster's own CSS pixels before scaling,
+        // just as the browser paints the sleeve and its outline.
+        const snap = n => Math.round(n / scale) * scale;
+        const left = snap(rect.left - origin.left), top = snap(rect.top - origin.top);
+        const width = matrix ? parseFloat(css.width) * scale : snap(rect.right - origin.left) - left;
+        const height = matrix ? parseFloat(css.height) * scale : snap(rect.bottom - origin.top) - top;
+        if (!(width > 0 && height > 0 && img.naturalWidth && img.naturalHeight)) {
+          throw new Error('无法绘制封面 ' + img.dataset.entry);
+        }
+        return {img, width, height, fit:css.objectFit,
+          x:matrix ? rect.left - origin.left + rect.width / 2 : left + width / 2,
+          y:matrix ? rect.top - origin.top + rect.height / 2 : top + height / 2,
+          angle:matrix ? Math.atan2(matrix.b, matrix.a) : 0};
+      });
     } finally {
-      for (const item of original) {
-        if (item.src == null) item.image.removeAttribute('src'); else item.image.setAttribute('src', item.src);
-        if (item.crossOrigin == null) item.image.removeAttribute('crossorigin'); else item.image.setAttribute('crossorigin', item.crossOrigin);
-      }
-      poster.style.transform = originalTransform;
-      poster.style.transformOrigin = originalTransformOrigin;
+      host.remove();
+      root.remove();
     }
   }
+
+  function paintCover(ctx, {img, width, height, fit, x, y, angle}) {
+    const iw = img.naturalWidth, ih = img.naturalHeight;
+    const factor = (fit === 'contain' ? Math.min : Math.max)(width / iw, height / ih);
+    const w = iw * factor, h = ih * factor;
+    ctx.save();
+    ctx.translate(x, y);
+    if (angle) ctx.rotate(angle);
+    ctx.beginPath();
+    ctx.rect(-width / 2, -height / 2, width, height);
+    ctx.clip();
+    ctx.drawImage(img, -w / 2, -h / 2, w, h);
+    ctx.restore();
+  }
+
+  async function paintLayer(ctx, root) {
+    const canvas = ctx.canvas;
+    const markup = new XMLSerializer().serializeToString(root);
+    const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${canvas.width}" height="${canvas.height}"><foreignObject width="100%" height="100%">${markup}</foreignObject></svg>`;
+    const image = new Image();
+    image.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
+    await image.decode();
+    if (root.querySelector('img')) {
+      await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+    }
+    ctx.drawImage(image, 0, 0);
+  }
+
+  // Use the native renderer with exactly the stylesheet and container used by
+  // the preview. Scale the HTML before rasterizing it. WebKit can clip the
+  // foreignObject or paint it at 1x if only the outer SVG viewBox is scaled.
+  async function rasterize(poster, ratio, longEdge, format, covers, artwork) {
+    const images = [...poster.querySelectorAll('img[data-cover]')];
+    for (const img of poster.querySelectorAll('img')) {
+      img.decoding = 'sync';
+      if (img.hasAttribute('data-cover')) {
+        const data = covers.get(img.dataset.cover);
+        delete img.dataset.cover;
+        if (!data) throw new Error('封面未加载完成，请重试');
+        img.src = data;
+      } else if (!img.src.startsWith('data:')) {
+        const url = new URL(img.src);
+        if (url.origin !== location.origin) throw new Error('主题素材需要来自本站');
+        if (!artwork.has(img.src)) {
+          const response = await fetch(img.src);
+          if (!response.ok) throw new Error('主题素材加载失败');
+          artwork.set(img.src, await ChartAssets.dataURL(await response.blob()));
+        }
+        img.src = artwork.get(img.src);
+      }
+    }
+    await Promise.all([...poster.querySelectorAll('img')].map(img => img.decode()));
+    const {width, height} = posterSize(ratio);
+    const canvas = document.createElement('canvas');
+    canvas.width = width * longEdge / 1600;
+    canvas.height = height * longEdge / 1600;
+    const root = document.createElement('div');
+    root.lang = 'zh-CN';
+    root.style.cssText = `width:${width}px;height:${height}px;container-type:inline-size;transform-origin:top left;transform:scale(${longEdge / 1600})`;
+    const style = document.createElement('style');
+    style.textContent = [...document.getElementById('poster-style').sheet.cssRules].map(rule => rule.cssText).join('\n');
+    root.append(style, poster);
+    // Decoding the outer SVG does not guarantee that WebKit has painted
+    // nested cover images. Use the decoded originals directly on the canvas.
+    const placements = measureCovers(root, images, longEdge / 1600);
+    for (const img of images) img.remove();
+    const overlays = placements.length ? [...poster.querySelectorAll(
+      '.poster-cover > :is(.poster-rank,.poster-rating,.theme-art-ornament,.summer-pin),.custom-poster-element'
+    )] : [];
+    try {
+      const ctx = canvas.getContext('2d');
+      if (!ctx) throw new Error('设备无法创建超清画布，请降低分辨率重试');
+      for (const node of overlays) node.style.visibility = 'hidden';
+      await paintLayer(ctx, root);
+      if (!ctx.getImageData(canvas.width-2,canvas.height-2,1,1).data[3]) {
+        throw new Error('画布未完整绘制，请降低分辨率或每页数量重试');
+      }
+      for (const placement of placements) paintCover(ctx, placement);
+      if (overlays.length) {
+        // Keep the same layout for the transparent foreground, including
+        // clipping, text metrics, rotations and the theme's stacking order.
+        poster.style.visibility = 'hidden';
+        for (const node of overlays) node.style.visibility = 'visible';
+        await paintLayer(ctx, root);
+      }
+      const mime = format === 'jpeg' ? 'image/jpeg' : 'image/png';
+      return await new Promise((resolve, reject) => canvas.toBlob(blob => blob ? resolve(blob) : reject(new Error('图片编码失败')), mime, .94));
+    } finally {
+      canvas.width = canvas.height = 0;
+    }
+  }
+
   // ZIP STORE: the PNG/JPG payload is already compressed. One download avoids
   // browser restrictions on automatically downloading several files.
   function crc32(bytes) {
@@ -93,61 +219,50 @@
     return new Blob([...parts, ...directory, end], {type: 'application/zip'});
   }
 
-  // Every export entry point (panel button, app bar, mobile bar) runs this with
+  // Every export entry point (panel button, app bar) runs this with
   // its own button as the trigger, so progress stays visible wherever the user
   // started from and the result is reported once.
   async function runExport(trigger = button) {
     if (running) return;
     running = true; downloads.replaceChildren();
     setBusy(trigger, '正在导出…');
-    // Capture at a fixed preview width so the raster scale does not depend on
-    // the screen size (app.css pins #poster-mount to 780px while capturing).
-    document.documentElement.classList.add('is-capturing');
     try {
       const format = document.getElementById('export-format').value;
       const longEdge = Number(document.getElementById('export-quality').value);
       const all = document.getElementById('export-scope').value === 'all';
       await document.fonts.ready;
-      const {title, snapshots} = window.captureChartPages(all, coverURLs);
-      const urls = [...new Set(snapshots.flatMap(page => page.images.map(image => image.url)))];
-      const covers = new Map(); let completed = 0;
-      // Limit concurrency and fail explicitly rather than silently exporting missing art.
-      let next = 0;
-      const coverResults = await Promise.allSettled(Array.from({length: Math.min(4, urls.length)}, async () => {
-        while (next < urls.length) {
-          const url = urls[next++];
-          try { covers.set(url, await ChartAssets.cover(url)); }
-          catch (_) { /* Keep a visible empty cover frame and report it after export. */ }
-          setBusy(trigger, `封面 ${++completed} / ${urls.length}…`);
-        }
-      }));
-      const failed = coverResults.find(result => result.status === 'rejected');
-      if (failed) throw failed.reason;
+      const {title, ratio, snapshots} = window.captureChartPages(all);
+      let skipped = 0;
       const safeTitle = (title || '年度歌单').replace(/[<>:"/\\|?*\x00-\x1f]/g, '_').slice(0, 70);
       const files = [];
-      const originalPage = window.getPosterPage();
-      for (const page of snapshots) {
-        setBusy(trigger, `第 ${page.page} / ${snapshots.length} 页…`);
-        if (all) {
-          window.setPosterPage(page.page - 1);
-          await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
-        }
-        const poster = document.querySelector('#poster-mount .poster');
-        if (!poster) throw new Error('未找到可导出的海报');
-        const blob = await snapdomExport(poster, longEdge, format, covers);
+      const artwork = new Map();
+      for (const [index, page] of snapshots.entries()) {
+        // Limit mobile memory to one page of decoded artwork, even for ZIP.
+        // Dense sheets need far less than 1600 pixels per jacket. Allow
+        // headroom for 2×2 featured covers and for a rectangular fill crop.
+        const {columns, rows, large} = page.layout;
+        const {width, height} = posterSize(ratio);
+        const tile = Math.max(width / columns, height / rows) * longEdge / 1600;
+        const coverEdge = Math.min(1600, Math.ceil(tile * (large ? 2.2 : 1.1)));
+        const prepared = await prepareCovers(page, coverEdge, trigger);
+        if (!prepared) return;
+        skipped += prepared.skipped;
+        const progress = `第 ${index + 1} / ${snapshots.length} 页`;
+        setBusy(trigger, progress + '…');
+        const blob = await rasterize(page.poster, ratio, longEdge, format, prepared.covers, artwork);
+        page.poster = null;
         files.push({name: `${safeTitle}-${String(page.page).padStart(2, '0')}.${format === 'jpeg' ? 'jpg' : 'png'}`, blob});
       }
-      window.setPosterPage(originalPage);
       const blob = all ? await zip(files) : files[0].blob;
       if (downloadURL) URL.revokeObjectURL(downloadURL);
       downloadURL = URL.createObjectURL(blob);
       const link = document.createElement('a'); link.href = downloadURL;
       link.download = all ? `${safeTitle}.zip` : files[0].name; link.textContent = '再次下载'; downloads.append(link); link.click();
-      showStatus(`已生成 ${files.length} 张图片，长边 ${longEdge} px。${urls.length > covers.size ? ` ${urls.length - covers.size} 张封面未取得，已保留空位。` : ''}`);
+      showStatus(`已生成 ${files.length} 张图片，长边 ${longEdge} px。${skipped ? ` ${skipped} 张封面未取得，已保留空位。` : ''}`);
     } catch (error) {
-      showStatus(`导出失败：${error.message || '请重试'}`, true);
+      const suggestion = document.getElementById('export-quality').value === '4800' ? '。可切换到 3200 px 或分批导出。' : '';
+      showStatus(`导出失败：${error.message || '请重试'}${suggestion}`, true);
     } finally {
-      document.documentElement.classList.remove('is-capturing');
       clearBusy(trigger);
       running = false;
     }

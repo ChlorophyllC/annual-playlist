@@ -1,6 +1,7 @@
 """Undo/redo, keyboard sorting, list filter and per-page count."""
 import json
 from playwright.sync_api import sync_playwright
+from browser_config import browsers
 
 # Settings live in tab panels, so activate the tab that owns a control first.
 def reveal(page, selector):
@@ -12,8 +13,8 @@ def names(page):
     return page.evaluate("[...document.querySelectorAll('#songs .song .song-name')].map(n => n.textContent)")
 
 with sync_playwright() as p:
-    for engine in [p.chromium, p.webkit]:
-        b = engine.launch(); page = b.new_page(viewport={'width': 1400, 'height': 1100})
+    for engine, b in browsers(p):
+        page = b.new_page(viewport={'width': 1400, 'height': 1100})
         errors = []; page.on('pageerror', lambda e: errors.append(str(e)))
         page.goto('http://127.0.0.1:8000'); page.wait_for_selector('.poster-item')
         page.evaluate("document.querySelector('#welcome').hidden = true")
@@ -151,5 +152,4 @@ with sync_playwright() as p:
         page.wait_for_function("document.querySelector('#status-text').textContent.includes('已撤销')")
 
         assert not [e for e in errors if 'cloudflareinsights' not in e], errors
-        print('PASS', engine.name, 'per-page, undo/redo, keyboard sort, filter, delete undo', flush=True)
-        b.close()
+        print('PASS', engine, 'per-page, undo/redo, keyboard sort, filter, delete undo', flush=True)

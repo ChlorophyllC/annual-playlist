@@ -1,4 +1,4 @@
-"""Optional regression check: pip install playwright; playwright install chromium webkit.
+"""Optional regression check: install Playwright and Google Chrome.
 Run with the local server running: python tests/export_browser.py
 """
 import base64
@@ -7,6 +7,7 @@ import struct
 import zipfile
 import zlib
 from playwright.sync_api import sync_playwright
+from browser_config import browsers
 
 
 def chunk(kind, body):
@@ -29,8 +30,7 @@ def inspect(page, raw, positions, dimensions):
 
 
 with sync_playwright() as p:
-    for engine in [p.chromium, p.webkit]:
-        browser = engine.launch()
+    for engine, browser in browsers(p):
         page = browser.new_page(viewport={'width': 1400, 'height': 1100}, accept_downloads=True)
         page.route('**/api/cover?*', lambda route: route.fulfill(content_type='image/png', body=COVER))
         page.route('https://*.music.126.net/**', lambda route: route.fulfill(content_type='image/png', body=COVER))
@@ -73,5 +73,4 @@ with sync_playwright() as p:
                 inspect(page, archive.read(name), positions[:3] if index == 3 else positions, [1600, 1600])
         assert '2 / 4' in page.locator('#page-info').inner_text()
         assert page.locator('#list-sort-toggle').get_attribute('aria-pressed') == 'true'
-        print(f'PASS {engine.name}: all cover pixels and scale, gallery/editorial/summer/spring, three ratios, PNG/JPG, songs/albums, four-page ZIP, preserved page and sort mode', flush=True)
-        browser.close()
+        print(f'PASS {engine}: all cover pixels and scale, gallery/editorial/summer/spring, three ratios, PNG/JPG, songs/albums, four-page ZIP, preserved page and sort mode', flush=True)
