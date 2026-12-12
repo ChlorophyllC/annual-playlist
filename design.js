@@ -1,34 +1,123 @@
 (() => {
   const key = 'annual-playlist:design:v1';
   const themes = window.PLAYLIST_THEMES;
-  const formats = {portrait: {columns: 3, rows: 4}, square: {columns: 4, rows: 3}, wide: {columns: 6, rows: 2}};
-  let state = {theme: 'gallery', chartType: 'songs', ratio: 'portrait', coverMode: 'square', title: 'SOTY 2026', signature: 'MY YEAR IN MUSIC', labels: true, editorialPalette: 'acid', editorialBg: '#ddf23b', editorialAccent: '#da2578', art: 'covers', ratingEnabled: false, ratingMode: 'stars', ratingLevels: '💣, C, B, A, A+', ratings: {}, filters: []};
+  let state = {theme: 'gallery', chartType: 'songs', ratio: 'portrait', coverMode: 'square', title: 'SOTY 2026', signature: 'MY YEAR IN MUSIC', labels: true, editorialPalette: 'acid', editorialBg: '#ddf23b', editorialAccent: '#da2578', art: 'covers', ratingEnabled: false, ratingMode: 'stars', ratingLevels: '💣, C, B, A, A+', ratings: {}, filters: [], perPage: 12};
   try { Object.assign(state, JSON.parse(localStorage.getItem(key)) || {}); } catch (_) {}
   if (!Array.isArray(state.filters)) state.filters = [];
-  if (state.theme === 'spring' || state.theme === 'summer' || state.theme === 'autumn' || state.theme === 'winter') { state.season = state.theme; state.theme = 'seasonal'; }
+  const seasons = window.PLAYLIST_SEASONS || ['spring', 'summer', 'autumn', 'winter'];
+  if (seasons.includes(state.theme)) { state.season = state.theme; state.theme = 'seasonal'; }
   if (!themes.some(t => t.id === state.theme)) state.theme = themes[0].id;
-  if (!['spring', 'summer', 'autumn', 'winter'].includes(state.season)) state.season = 'spring';
-  if (!formats[state.ratio]) state.ratio = 'portrait';
+  if (!seasons.includes(state.season)) state.season = seasons[0];
+  if (!['framed', 'simple'].includes(state.galleryVariant)) state.galleryVariant = 'framed';
+  if (!['portrait','wide','square'].includes(state.ratio)) state.ratio = 'portrait';
   if (!['square', 'fill'].includes(state.coverMode)) state.coverMode = 'square';
   if (!['songs', 'albums'].includes(state.chartType)) state.chartType = 'songs';
   if (!state.textEdits || typeof state.textEdits !== 'object') state.textEdits = {};
-  let sorting = false, selected = new Set(), currentItems = [];
+  normalizePosterLayout(state);
+  let sorting = false, selected = new Set(), currentItems = [], openKey = null;
   if (!state.orders) state.orders = {};
   if (!state.ratings || typeof state.ratings !== 'object') state.ratings = {};
   let data = null, sample = null, page = 0, imported = false;
   const $ = id => document.getElementById(id);
   const text = (tag, className, content) => { const node = document.createElement(tag); node.className = className; node.textContent = content; return node; };
-  function save() { try { localStorage.setItem(key, JSON.stringify(state)); } catch (_) { document.getElementById('project-status').textContent = '本地保存失败，请下载工程文件备份'; } }
+  const icon = d => {
+    const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+    svg.setAttribute('viewBox', '0 0 16 16'); svg.setAttribute('aria-hidden', 'true');
+    const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+    path.setAttribute('d', d); svg.append(path); return svg;
+  };
+  function save() { try { localStorage.setItem(key, JSON.stringify(state)); } catch (_) { showStatus('本地保存失败，请下载工程文件备份', true); } }
+  function layout(number = page) {
+    return posterLayout(state, currentItems.length, number);
+  }
   function editKey() { return String(data.playlist.id) + (state.chartType === 'albums' ? ':albums' : ''); }
   function edits() {
     const id = editKey();
     return state.textEdits[id] || (state.textEdits[id] = {});
   }
+  // Undo/redo covers chart content only — text, order, ratings, covers and the
+  // item list — so undoing an edit never drags unrelated design settings back.
+  const historyLimit = 60, past = [], future = [];
+  let historyBusy = false;
+  function contentSnapshot() {
+    if (!data) return null;
+    return {
+      textEdits: structuredClone(state.textEdits), orders: structuredClone(state.orders), ratings: structuredClone(state.ratings),
+      title: state.title, signature: state.signature,
+      items: [...data.items], coverOverrides: {...(data.coverOverrides || {})},
+      sourceCount: data.sourceCount, count: data.playlist.count,
+      rangeStart:data.rangeStart, rangeEnd:data.rangeEnd, hasMore:data.hasMore,
+    };
+  }
+  function syncHistory() {
+    window.dispatchEvent(new Event('history-changed'));
+    const undo = $('history-undo'), redo = $('history-redo');
+    if (undo) { undo.disabled = historyBusy || !past.length; undo.title = past.length ? `撤销：${past[past.length - 1].label}（Ctrl/Cmd + Z）` : '撤销（Ctrl/Cmd + Z）'; }
+    if (redo) { redo.disabled = historyBusy || !future.length; redo.title = future.length ? `重做：${future[future.length - 1].label}（Ctrl/Cmd + Shift + Z）` : '重做（Ctrl/Cmd + Shift + Z）'; }
+  }
+  // Items and cover overrides are compared by reference: uploaded covers can be
+  // several megabytes of data URL, and stringifying them on every edit is slow.
+  function sameContent(a, b) {
+    if (!a || !b) return false;
+    const {items: aItems, coverOverrides: aCovers, ...aRest} = a;
+    const {items: bItems, coverOverrides: bCovers, ...bRest} = b;
+    if (aItems.length !== bItems.length || Object.keys(aCovers).length !== Object.keys(bCovers).length) return false;
+    if (JSON.stringify(aRest) !== JSON.stringify(bRest)) return false;
+    for (let index = 0; index < aItems.length; index++) if (aItems[index] !== bItems[index]) return false;
+    return Object.keys(aCovers).every(key => aCovers[key] === bCovers[key]);
+  }
+  function record(label, before) {
+    if (!before || sameContent(before, contentSnapshot())) return false;
+    past.push({label, snapshot: before});
+    if (past.length > historyLimit) past.shift();
+    future.length = 0;
+    syncHistory();
+    return true;
+  }
+  async function applySnapshot(snapshot) {
+    state.textEdits = structuredClone(snapshot.textEdits);
+    state.orders = structuredClone(snapshot.orders);
+    state.ratings = structuredClone(snapshot.ratings);
+    state.title = snapshot.title; state.signature = snapshot.signature;
+    data.items = [...snapshot.items];
+    data.coverOverrides = {...snapshot.coverOverrides};
+    data.sourceCount = snapshot.sourceCount; data.playlist.count = snapshot.count;
+    data.rangeStart = snapshot.rangeStart; data.rangeEnd = snapshot.rangeEnd; data.hasMore = snapshot.hasMore;
+    syncImportRange(data);
+    selected.clear(); openKey = null;
+    save();
+    await window.updateImportedData(data);
+  }
+  async function runStep(from, to, verb) {
+    const entry = from[from.length - 1];
+    if (!entry) return;
+    historyBusy = true; syncHistory();
+    const current = contentSnapshot();
+    try {
+      await applySnapshot(entry.snapshot);
+      from.pop(); to.push({label: entry.label, snapshot: current});
+      showStatus(`${verb}：${entry.label}`);
+    } catch (error) { showStatus(error.message || '操作失败', true); }
+    finally { historyBusy = false; syncHistory(); }
+  }
+  // Saving a snapshot is asynchronous, so steps queue instead of being dropped
+  // when the user presses the shortcut again before the first one settles.
+  let historyChain = Promise.resolve();
+  function stepHistory(from, to, verb) {
+    historyChain = historyChain.then(() => runStep(from, to, verb));
+    return historyChain;
+  }
+  window.chartHistory = {
+    undo: () => stepHistory(past, future, '已撤销'),
+    redo: () => stepHistory(future, past, '已重做'),
+    record,
+    reset() { past.length = 0; future.length = 0; syncHistory(); },
+  };
   function defaultTitle() { return state.chartType === 'albums' ? `${data.playlist.name} · 专辑榜` : data.playlist.name; }
   function ratingKey(item, albumMode) { return `${albumMode ? 'albums' : 'songs'}:${chartItemKey(item, albumMode ? 'albums' : 'songs')}`; }
   function rating(item, albumMode) { return state.ratings[ratingKey(item, albumMode)]; }
   function levels() { return state.ratingLevels.split(',').map(value => value.trim()).filter(Boolean).slice(0, 20); }
-  function setRating(item, albumMode, value) { const key = ratingKey(item, albumMode); if (value === '' || value == null) delete state.ratings[key]; else state.ratings[key] = value; save(); render(); }
+  function setRating(item, albumMode, value) { const before = contentSnapshot(); const key = ratingKey(item, albumMode); if (value === '' || value == null) delete state.ratings[key]; else state.ratings[key] = value; save(); record('修改评分', before); render(); }
   function paintStars(container, value) {
     container.replaceChildren();
     const score = Number(value || 0);
@@ -39,8 +128,7 @@
       const base = document.createElementNS('http://www.w3.org/2000/svg', 'path');
       base.setAttribute('d', 'm12 2 3.1 6.3 7 .0-5.1 4.9 1.2 7-6.2-3.3-6.2 3.3 1.2-7L2 8.3l7-.0z');
       const fill = base.cloneNode(); fill.classList.add('rating-star-fill');
-      // Set the crop inline, not just via .is-full/.is-half class rules: SnapDOM
-      // does not reliably capture a class-selector clip-path on an SVG child.
+      // Preserve the fractional star when the SVG is nested inside the exported page.
       const fraction = score >= index ? 1 : score >= index - .5 ? .5 : 0;
       fill.style.clipPath = `inset(0 ${(1 - fraction) * 100}% 0 0)`;
       shape.append(base, fill); star.append(shape);
@@ -49,18 +137,10 @@
       container.append(star);
     }
   }
-  function scaleRatingBadges(poster) {
-    const width = poster.getBoundingClientRect().width;
-    if (width) poster.style.setProperty('--rating-unit', `${width * 0.0135}px`);
-  }
-  const ratingResizeObserver = new ResizeObserver(() => {
-    const poster = $('poster-mount').firstElementChild;
-    if (poster) scaleRatingBadges(poster);
-  });
-  ratingResizeObserver.observe($('poster-mount'));
-  function ratingNode(item, albumMode, compact = false) {
+  function ratingNode(item, albumMode, compact = false, list = false) {
     const value = rating(item, albumMode);
-    if (!state.ratingEnabled || value == null || value === '') return null;
+    if (!state.ratingEnabled || !state.showScore || value == null || value === '') return null;
+    if (list) return text('span', 'directory-rating', state.ratingMode === 'stars' ? '★ ' + value : String(value));
     const node = text('span', `poster-rating${compact ? ' poster-rating--text' : ''}`, '');
     if (state.ratingMode === 'stars') {
       const numeric = Number(value);
@@ -89,6 +169,12 @@
     }
     return wrap;
   }
+  function syncSongField(node, field, value) {
+    if (!node.closest('.poster') || !/:(name|artist)$/.test(field)) return;
+    const mirror = $('songs').querySelector(`[data-field="${CSS.escape(field)}"]`);
+    if (mirror) mirror.textContent = value;
+    if (filterText) applyFilter();
+  }
   function editable(tag, className, fallback, field, label, onChange) {
     const node = text(tag, className, edits()[field] ?? fallback);
     node.contentEditable = sorting ? 'false' : 'plaintext-only';
@@ -96,17 +182,20 @@
     node.setAttribute('aria-label', `编辑${label}`);
     node.setAttribute('aria-multiline', 'false');
     node.dataset.placeholder = label;
+    node.dataset.field = field;
     node.spellcheck = false;
-    let original;
+    let original, before;
     const commit = () => {
       const value = node.textContent.replace(/[\r\n]+/g, ' ');
+      if (value === (edits()[field] ?? fallback)) return;
       edits()[field] = value;
+      syncSongField(node, field, value);
       if (onChange) onChange(value);
       save();
     };
-    node.addEventListener('focus', () => { original = node.textContent; });
+    node.addEventListener('focus', () => { original = node.textContent; before = contentSnapshot(); });
     node.addEventListener('input', commit);
-    node.addEventListener('blur', () => { node.textContent = node.textContent.replace(/[\r\n]+/g, ' '); commit(); });
+    node.addEventListener('blur', () => { node.textContent = node.textContent.replace(/[\r\n]+/g, ' '); commit(); record('修改文字', before); before = null; });
     node.addEventListener('keydown', event => {
       if (event.isComposing) return;
       if (event.key === 'Enter') { event.preventDefault(); node.blur(); }
@@ -123,131 +212,67 @@
     });
     return chart;
   }
-  function render() {
+  // A long title converges instead of pushing the grid down. CJK glyphs are about
+  // twice as wide as Latin ones, so the framed variant measures them as two.
+  function titleSize(value) {
+    if (state.theme === 'gallery' && state.galleryVariant === 'framed') {
+      const width = [...value].reduce((sum, char) => sum + (char.codePointAt(0) > 0x2e7f ? 2 : 1), 0);
+      if (state.ratio === 'wide') return width > 32 ? '2.6cqw' : width > 18 ? '3.2cqw' : '';
+      return width > 44 ? '3.4cqw' : width > 28 ? '4.4cqw' : width > 16 ? '5.6cqw' : '';
+    }
+    return value.length > 22 ? (state.ratio === 'wide' ? '3cqw' : '4.5cqw') : '';
+  }
+  function render(options = {}) {
     if (!data) return;
-    const selectedTheme = state.theme === 'seasonal' ? (state.season || 'spring') : state.theme;
+    const selectedTheme = state.theme === 'seasonal' ? (state.season || seasons[0]) : state.theme;
     const albumMode = state.chartType === 'albums';
     const chart = chartData();
     const items = applyChartOrder(chart.items, state.orders[editKey()] || [], state.chartType);
     currentItems = items;
     document.body.classList.toggle('sorting-mode', sorting);
-    $('sort-toggle').textContent = sorting ? '完成排序' : '开始排序';
-    $('sort-toggle').setAttribute('aria-pressed', String(sorting));
-    $('list-sort-toggle').textContent = sorting ? '完成排序' : '开始排序';
+    $('list-browse').setAttribute('aria-pressed', String(!sorting));
     $('list-sort-toggle').setAttribute('aria-pressed', String(sorting));
-    $('sort-info').textContent = sorting ? '勾选可多选；拖动卡片或把手，按标线放下。修改即时保存。' : '普通模式 · 可编辑和复制文字';
+    $('sort-bar').hidden = !sorting;
+    $('list-filter-wrap').hidden = sorting;
+
+    $('sort-info').textContent = '拖动条目或右侧把手即可调整顺序，勾选可多选；聚焦把手后按 ↑ / ↓ 也能移动。修改即时保存。';
     $('album-summary').hidden = !albumMode;
     $('album-summary').textContent = `从 ${data.items.length} 首歌曲提取 ${items.length} 张专辑，按首次出现排序。${chart.unresolved.length ? `${chart.unresolved.length} 首缺少专辑信息，未纳入专辑榜；可在下方导入列表查看。` : ''}${items.some(item => item.artistSource === 'tracks') ? '部分音乐人来自已导入歌曲，可能不是完整专辑署名，可点击修改。' : ''}`;
     $('poster-title').value = edits().title ?? defaultTitle();
+    window.updateWorkspaceStatus?.($('poster-title').value, state.chartType, items.length, !imported);
     $('poster-signature').value = edits().signature ?? 'MY YEAR IN MUSIC';
-    const theme = selectedTheme === 'spring' ? {id:'spring', name:'春日新芽', kicker:'SOUNDS IN BLOOM'} : selectedTheme === 'summer' ? {id:'summer', name:'盛夏唱片', kicker:'A BRIGHTER SIDE OF THE YEAR'} : selectedTheme === 'autumn' ? {id:'autumn', name:'秋日唱片', kicker:'THE SEASON OF SLOW LISTENING'} : selectedTheme === 'winter' ? {id:'winter', name:'冬夜蓝调', kicker:'A QUIET ARCHIVE OF SOUND'} : (window.THEMES && window.THEMES[selectedTheme]) ? {...themes.find(t => t.id === selectedTheme), kicker: window.THEMES[selectedTheme].kicker} : themes.find(t => t.id === selectedTheme) || themes[0];
-    const format = state.art === 'text' ? {columns: state.ratio === 'wide' ? 3 : 2, rows: 12} : formats[state.ratio], count = format.columns * format.rows;
+    const {count} = layout();
     const pages = Math.max(1, Math.ceil(items.length / count));
     page = Math.max(0, Math.min(page, pages - 1));
     document.querySelectorAll('.theme-choice').forEach(button => button.setAttribute('aria-pressed', String(button.dataset.theme === state.theme)));
-    const poster = text('article', `poster poster--${theme.id} ratio--${state.ratio} covers--${state.coverMode}${state.labels || state.art === 'text' ? '' : ' hide-labels'}${state.art === 'text' ? ' poster-text-only' : ''}`, '');
-    const custom = state.themeOptions?.[theme.id] || {};
-    if (custom.font) poster.classList.add(`font-${custom.font}`);
-    if (custom.ink) poster.style.setProperty('--ink', custom.ink);
-    if (custom.accent) poster.style.setProperty('--accent', custom.accent);
-    if (state.theme === 'editorial') { poster.style.setProperty('--paper', state.editorialBg); poster.style.setProperty('--accent', state.editorialAccent); }
-    if (custom.accent) poster.style.setProperty('--custom-accent', custom.accent);
-    if (custom.ink) poster.style.setProperty('--ink', custom.ink);
-    // Keep seasonal artwork as regular image nodes. CSS background images are
-    // rendered in the live preview but are not embedded reliably by SnapDOM
-    // in Safari, mobile browsers, and Edge exports.
-    if (theme.id === 'spring') {
-      const background = new Image();
-      background.className = 'spring-poster-background';
-      background.alt = '';
-      background.decoding = 'sync';
-      background.src = 'materials/spring-bg.png';
-      background.draggable = false;
-      poster.append(background);
-    }
+    $('tab-library').textContent = albumMode ? '专辑' : '歌曲';
+    $('gallery-spacing').hidden = selectedTheme !== 'gallery';
+    const format = layout();
+    syncGallery();
+    $('gallery-gap').disabled = !format.classicGrid || state.gridGap !== 'auto';
+    $('gallery-size').disabled = !format.classicGrid;
     $('editorial-colors').hidden = selectedTheme !== 'editorial';
     renderCustomControls();
-    poster.style.setProperty('--columns', format.columns);
-    poster.style.setProperty('--rows', format.rows);
-    const head = text('div', 'poster-head', '');
-    const title = editable('h2', 'poster-title', defaultTitle(), 'title', '榜单标题', value => {
-      state.title = value; $('poster-title').value = value;
-      title.style.fontSize = value.length > 22 ? (state.ratio === 'wide' ? '3cqw' : '4.5cqw') : '';
-    });
-    if (title.textContent.length > 22) title.style.fontSize = state.ratio === 'wide' ? '3cqw' : '4.5cqw';
-    const subtitle = text('div', 'poster-subtitle', '');
-    subtitle.append(editable('span', '', `${items.length} ${albumMode ? 'ALBUMS' : 'TRACKS'}`, 'count', '作品数量文案'), editable('span', 'poster-separator', ' / ', 'separator', '分隔文字'), editable('span', '', 'MY YEAR IN MUSIC', 'signature', '署名', value => { state.signature = value; $('poster-signature').value = value; }));
-    head.append(editable('div', 'poster-kicker', theme.kicker, 'kicker', '页眉'), title, subtitle);
-    const grid = text('div', 'poster-grid', '');
-    items.slice(page * count, (page + 1) * count).forEach((item, index) => {
-      const rank = page * count + index + 1;
-      const card = text('figure', 'poster-item', '');
-      if (theme.id === 'spring') {
-        card.style.setProperty('--spring-tilt', '0deg');
-        card.style.setProperty('--spring-frame', `url("materials/frame-${[3, 7, 9][(rank - 1) % 3]}.png")`);
-      }
-      const slot = text('div', 'poster-cover-slot', '');
-      const frame = text('div', 'poster-cover', '');
-      frame.append(text('span', 'cover-placeholder', '♪'));
-      if (theme.id === 'spring' && state.art !== 'text') {
-        const frameImage = new Image();
-        frameImage.className = 'spring-card-frame';
-        frameImage.alt = '';
-        frameImage.decoding = 'sync';
-        frameImage.src = `materials/frame-${[3, 7, 9][(rank - 1) % 3]}.png`;
-        frameImage.draggable = false;
-        frame.append(frameImage);
-      }
-      const url = item.album?.cover;
-      if (state.art !== 'text' && url && (/^https?:\/\//.test(url) || /^data:image\//.test(url))) {
-        const image = new Image(); image.alt = item.album?.name || item.name || '专辑封面'; image.referrerPolicy = 'no-referrer';
-        image.addEventListener('error', () => { image.style.visibility = 'hidden'; }); image.src = url; frame.append(image);
-      }
-      const itemKey = albumMode ? `album:${item.id}` : `item:${item.id}:${item.position ?? rank}`;
-      const rankNode = editable('span', 'poster-rank', String(rank).padStart(2, '0'), `${itemKey}:rank`, '排名文案');
-      if (theme.id === 'spring' && state.art !== 'text') {
-        const flower = new Image();
-        flower.className = 'spring-card-flower';
-        flower.alt = '';
-        flower.src = `materials/flower-${((rank - 1) % 15) + 1}.png`;
-        flower.draggable = false;
-        frame.append(flower);
-      }
-      if (theme.id !== 'spring' && state.art !== 'text') frame.append(rankNode);
-      const badge = ratingNode(item, albumMode, state.art === 'text'); if (badge) frame.append(badge);
-      const caption = text('figcaption', 'poster-caption', '');
-      if (theme.id === 'spring' || state.art === 'text') caption.append(rankNode);
-      const name = item.name || `未匹配歌曲 ${item.id}`;
-      caption.append(editable('div', 'poster-song', name, `${itemKey}:name`, albumMode ? '专辑名' : '歌名'), editable('div', 'poster-artist', (item.artists || []).map(a => a.name).join(' / ') || '待补全', `${itemKey}:artist`, '音乐人'));
-      slot.append(frame);
-      card.title = `${rank}. ${name}${albumMode ? ` · 歌单内 ${item.tracks.length} 首：${item.tracks.map(track => track.name).join(' / ')}` : ''}`; card.append(slot, caption); decorateSortCard(card, item, rank); grid.append(card);
-    });
-    const footer = text('div', 'poster-footer', '');
-    footer.append(editable('span', '', 'SELECTED WITH LOVE', 'footer', '页脚'), editable('span', '', `${String(page + 1).padStart(2, '0')} / ${String(pages).padStart(2, '0')}`, `page:${page}`, '当前页码文案'));
-    poster.append(head, grid, footer); $('poster-mount').replaceChildren(poster);
-
-    // Apply theme decorations using new theme system
-    if (window.applyTheme && window.THEMES && window.THEMES[theme.id]) {
-      const activeFilters = state.filters || [];
-      window.applyTheme(poster, theme.id, activeFilters);
-    }
-
-    scaleRatingBadges(poster);
-    (state.customElements || []).forEach(element => {
-      if (element.scope === 'page' && Number(element.page) !== page + 1) return;
-      const node = element.kind === 'text' ? text('div', 'custom-poster-element custom-poster-text', element.text || '') : new Image();
-      if (element.kind !== 'text' && !element.data) return;
-      if (element.selected) node.classList.add('is-selected');
-      node.dataset.customId = element.id;
-      if (element.kind !== 'text') { node.src = element.data; node.alt = element.name || '自定义装饰'; node.draggable = false; }
-      node.style.left = `${element.x ?? 8}%`; node.style.top = `${element.y ?? 28}%`; node.style.width = `${element.width ?? 24}%`; node.style.height = element.height ? `${element.height}%` : (element.kind === 'text' ? 'auto' : 'auto'); node.style.minHeight = element.kind === 'text' ? '2.5cqw' : '4cqw'; node.style.zIndex = String(Math.max(10, element.z ?? 5)); node.style.transform = `rotate(${element.rotation || 0}deg)`;
-      if (element.kind === 'text') { node.style.color = element.color || 'var(--ink)'; node.style.fontFamily = element.font || ''; }
-      poster.append(node); installCustomElement(node, element, poster);
-    });
-    $('page-info').textContent = items.length ? `第 ${page + 1} / ${pages} 页 · 每页最多 ${count} ${albumMode ? '张' : '首'}` : '暂无可展示的作品';
+    syncLayoutControls(format);
+    const poster = makePage(page, false, format);
+    $('poster-mount').replaceChildren(poster);
+    window.posterView?.layout(state.ratio);
+    const unit = albumMode ? '张' : '首';
+    $('page-info').textContent = !items.length ? '暂无可展示的作品'
+      : state.perPage === 'all' && state.art !== 'text' ? `单页 · 共 ${count} ${unit}`
+      : `第 ${page + 1} / ${pages} 页 · 每页最多 ${count} ${unit}`;
+    $('page-info').dataset.short = items.length ? `${page + 1} / ${pages}` : '0 / 0';
     $('page-prev').disabled = page === 0; $('page-next').disabled = page === pages - 1;
-    renderList(items, albumMode);
+    if (!options.skipList) renderList(items, albumMode);
     $('preview-source').textContent = `${imported ? '你的歌单' : '示例歌单'} / ${data.playlist.name}`;
+  }
+  function makePage(number, exporting, format) {
+    return buildPoster({
+      state, items: currentItems, page: number, format,
+      pages: Math.max(1, Math.ceil(currentItems.length / format.count)),
+      albumMode: state.chartType === 'albums', selectedTheme: activeTheme(),
+      exporting, defaultTitle, titleSize, editable, ratingNode, installCustomElement, imported
+    });
   }
   function updateSelection(value) {
     selected = value;
@@ -257,6 +282,22 @@
       const checkbox = card.querySelector('.sort-check');
       if (checkbox) checkbox.checked = checked;
     });
+  }
+  function nudge(key, delta) {
+    if (!sorting || !data) return;
+    const order = currentItems.map(item => chartItemKey(item, state.chartType));
+    const moving = selected.has(key) ? order.filter(item => selected.has(item)) : [key];
+    const first = order.indexOf(moving[0]);
+    if (first < 0 || (delta < 0 ? first === 0 : first + moving.length >= order.length)) return;
+    const rest = order.filter(item => !moving.includes(item));
+    rest.splice(delta < 0 ? first - 1 : first + 1, 0, ...moving);
+    const before = contentSnapshot();
+    state.orders[editKey()] = rest;
+    save(); record('调整顺序', before);
+    const scope = document.activeElement?.closest('.library__scroll');
+    render();
+    scope?.querySelector(`[data-sort-key="${CSS.escape(key)}"] .drag-handle`)?.focus();
+    showStatus(`已${delta < 0 ? '上移' : '下移'}到第 ${rest.indexOf(key) + 1} 位`);
   }
   function decorateSortCard(card, item, rank) {
     if (!sorting) return;
@@ -272,32 +313,75 @@
       if (checkbox.checked) next.add(itemKey); else next.delete(itemKey);
       updateSelection(next);
     });
-    const handle = text('span', 'drag-handle', '⠿'); handle.title = '拖动排序';
-    tools.append(checkbox, handle); card.append(tools);
+    tools.append(checkbox);
+    [[-1, '上移', 'M4 10l4-4 4 4'], [1, '下移', 'M4 6l4 4 4-4']].forEach(([delta, label, path]) => {
+      const step = text('button', 'sort-step', '');
+      step.type = 'button'; step.title = label;
+      step.setAttribute('aria-label', `${label}第 ${rank} 项 ${item.name || item.id}`);
+      step.disabled = delta < 0 ? rank === 1 : rank === currentItems.length;
+      step.append(icon(path));
+      step.addEventListener('click', () => nudge(itemKey, delta));
+      tools.append(step);
+    });
+    const handle = text('span', 'drag-handle', '');
+    handle.title = '拖动排序，或聚焦后用上下方向键移动';
+    handle.tabIndex = 0; handle.setAttribute('role', 'button');
+    handle.setAttribute('aria-label', `移动第 ${rank} 项 ${item.name || item.id}，按上下方向键调整位置`);
+    handle.append(icon('M6 4h.01M6 8h.01M6 12h.01M10 4h.01M10 8h.01M10 12h.01'));
+    handle.addEventListener('keydown', event => {
+      if (event.key !== 'ArrowUp' && event.key !== 'ArrowDown') return;
+      event.preventDefault(); event.stopPropagation();
+      nudge(itemKey, event.key === 'ArrowUp' ? -1 : 1);
+    });
+    tools.append(handle); card.append(tools);
   }
   function renderList(items, albumMode) {
     $('result').hidden = false;
-    $('playlist-name').textContent = `${data.playlist.name} · ${albumMode ? '专辑榜' : '歌曲榜'}`;
+    $('playlist-name').textContent = edits().title ?? data.playlist.name;
     $('summary').textContent = `原始歌单 ${data.playlist.count} 首 · 当前 ${items.length} ${albumMode ? '张专辑' : '首歌曲'} · 与预览同步`;
     const cards = items.map((item, index) => {
       const card = text('article', 'song', '');
+      const itemKey = chartItemKey(item, state.chartType);
+      card.dataset.rank = String(index + 1);
       card.append(text('span', 'index', String(index + 1).padStart(2, '0')));
+      // The artwork is the entry point for its own tools, so the row itself
+      // stays free of hover strips.
+      const cover = text('button', 'cover-button', '');
+      cover.type = 'button';
+      cover.setAttribute('aria-label', `更换封面：${item.name || item.id}`);
+      cover.setAttribute('aria-expanded', 'false');
       const image = new Image(); image.className = 'cover'; image.alt = '专辑封面'; image.referrerPolicy = 'no-referrer'; image.draggable = false;
       if (item.album?.cover) image.src = item.album.cover;
       image.addEventListener('error', () => { image.removeAttribute('src'); }, {once: true});
+      cover.append(image, text('span', 'cover-hint', '更换封面'));
       const info = text('div', 'song-info', '');
-      const field = albumMode ? `album:${item.id}` : `item:${item.id}:${item.position ?? index + 1}`;
-      info.append(text('div', 'song-name', edits()[`${field}:name`] ?? item.name ?? `未匹配歌曲 ${item.id}`), text('div', 'artist', edits()[`${field}:artist`] ?? (item.artists || []).map(a => a.name).join(' / ')));
-      info.append(text('div', 'album', albumMode ? `歌单内 ${item.tracks.length} 首歌曲` : item.album?.name || '专辑信息待补全'));
-      const coverTools = text('div', 'cover-tools', '');
+      const field = albumMode ? `album:${item.id}` : `item:${item.id}:${item.localId ?? item.position ?? index + 1}`;
+      // Editing here writes the same fields the poster reads, so the preview
+      // follows without rebuilding the row the caret is in.
+      const refresh = () => render({skipList: true});
+      info.addEventListener('focusout', () => { if (filterText) applyFilter(); });
+      info.append(
+        editable('div', 'song-name', item.name ?? `未匹配歌曲 ${item.id}`, `${field}:name`, albumMode ? '专辑名' : '歌名', refresh),
+        editable('div', 'artist', (item.artists || []).map(a => a.name).join(' / '), `${field}:artist`, '音乐人', refresh)
+      );
+      info.append(albumMode
+        ? text('div', 'album', `歌单内 ${item.tracks.length} 首歌曲`)
+        : editable('div', 'album', item.album?.name || '专辑信息待补全', `${field}:album`, '专辑', refresh));
+      const coverTools = text('div', 'row-tools', '');
+      coverTools.hidden = true;
       const file = document.createElement('input'); file.type = 'file'; file.accept = 'image/*'; file.className = 'cover-file'; file.id = `cover-file-${index}`;
       const upload = text('label', 'cover-action', '上传封面'); upload.htmlFor = file.id;
       const urlInput = document.createElement('input'); urlInput.className = 'cover-url'; urlInput.placeholder = 'Last.fm / 图片 URL'; urlInput.value = item.album?.sourceCover || (item.album?.cover?.startsWith('http') ? item.album.cover : '');
       const applyUrl = text('button', 'cover-action', '使用 URL'); applyUrl.type = 'button';
       const setCover = async (cover, source = '') => {
+        const before = contentSnapshot();
         data.coverOverrides ||= {};
-        data.coverOverrides[chartItemKey(item, state.chartType)] = {data: cover, source};
-        await window.updateImportedData(data);
+        const key = chartItemKey(item, state.chartType);
+        if (!cover && !source) delete data.coverOverrides[key];
+        else data.coverOverrides[key] = {data: cover, source};
+        const stored = window.updateImportedData(data);
+        record('更换封面', before);
+        await stored;
       };
       file.addEventListener('change', async () => {
         const selectedFile = file.files?.[0]; if (!selectedFile) return;
@@ -315,27 +399,79 @@
         finally { applyUrl.disabled = false; }
       });
       coverTools.append(file, upload, urlInput, applyUrl);
-      const remove = text('button', 'cover-action delete-action', '删除');
-      remove.type = 'button'; remove.setAttribute('aria-label', `删除${albumMode ? '专辑' : '歌曲'}：${item.name || item.id}`);
+      const remove = text('button', 'row-action delete-action', '');
+      remove.type = 'button'; remove.title = '删除';
+      remove.setAttribute('aria-label', `删除${albumMode ? '专辑' : '歌曲'}：${item.name || item.id}`);
+      remove.append(icon('M2.5 4.5h11M6 4.5V3a1 1 0 0 1 1-1h2a1 1 0 0 1 1 1v1.5M4 4.5l.6 8a1 1 0 0 0 1 .9h4.8a1 1 0 0 0 1-.9l.6-8'));
       remove.addEventListener('click', async () => {
         remove.disabled = true;
         try {
           await window.deleteChartItem(item, albumMode);
-          showStatus(`已删除${albumMode ? '专辑' : '歌曲'}「${item.name || item.id}」`);
+
         } catch (error) { remove.disabled = false; showStatus(error.message || '删除失败', true); }
       });
-      card.append(image, info, remove, coverTools);
+      const setOpen = open => {
+        card.classList.toggle('is-open', open);
+        coverTools.hidden = !open;
+        cover.setAttribute('aria-expanded', String(open));
+        openKey = open ? itemKey : null;
+      };
+      cover.addEventListener('click', () => {
+        if (sorting) return;
+        const open = !card.classList.contains('is-open');
+        document.querySelectorAll('.song.is-open').forEach(node => {
+          node.classList.remove('is-open');
+          node.querySelector('.row-tools').hidden = true;
+          node.querySelector('.cover-button')?.setAttribute('aria-expanded', 'false');
+        });
+        setOpen(open);
+      });
+      if (openKey === itemKey) setOpen(true);
+      card.append(cover, info, remove, coverTools);
       if (state.ratingEnabled) card.append(ratingControl(item, albumMode));
       decorateSortCard(card, item, index + 1); return card;
     });
     $('songs').replaceChildren(...cards);
+    applyFilter();
     // Preserve access to tracks that cannot be assigned to an album.
     if (albumMode) {
       const missing = buildAlbumChart(data.items).unresolved;
       if (missing.length) $('songs').append(text('p', 'hint', `未纳入：${missing.map(item => item.name || item.id).join('、')}`));
     }
   }
-  for (const id of ['sort-toggle', 'list-sort-toggle']) $(id).addEventListener('click', () => { sorting = !sorting; selected.clear(); render(); });
+  // The filter only hides rows in the list; the poster and exports stay whole.
+  let filterText = '';
+  function applyFilter() {
+    const query = filterText.trim().toLowerCase();
+    let matches = 0;
+    document.querySelectorAll('#songs .song').forEach(row => {
+      const haystack = ['.song-name', '.artist', '.album'].map(selector => row.querySelector(selector)?.textContent || '').join(' ').toLowerCase();
+      row.hidden = Boolean(query) && !haystack.includes(query);
+      if (!row.hidden) matches++;
+    });
+    $('list-filter-info').textContent = query ? (matches ? `匹配 ${matches} 项` : '没有匹配的作品') : '';
+  }
+  const filterInput = $('list-filter');
+  filterInput.addEventListener('input', () => { filterText = filterInput.value; applyFilter(); });
+  filterInput.addEventListener('keydown', event => {
+    if (event.key !== 'Enter' || !filterText.trim()) return;
+    event.preventDefault();
+    const row = document.querySelector('#songs .song:not([hidden])');
+    if (!row) return;
+    const rank = Number(row.dataset.rank);
+    page = Math.floor((rank - 1) / layout().count);
+    render();
+    document.querySelector(`#songs .song[data-rank="${rank}"]`)?.scrollIntoView({block: 'center'});
+    showStatus(`已定位到第 ${rank} 位`);
+  });
+  function setSorting(value) {
+    if (sorting === value) return;
+    sorting = value; window.posterView.sortMode(value); selected.clear(); openKey = null;
+    if (sorting) { filterText = ''; filterInput.value = ''; }
+    render();
+  }
+  $('list-sort-toggle').addEventListener('click', () => setSorting(true));
+  $('list-browse').addEventListener('click', () => setSorting(false));
   $('rating-enabled').checked = state.ratingEnabled;
   $('rating-mode').value = state.ratingMode;
   $('rating-levels').value = state.ratingLevels;
@@ -346,7 +482,8 @@
   function applySort() {
     if (!data) return;
     const method = $('sort-method').value; const albumMode = state.chartType === 'albums';
-    if (method === 'manual') { delete state.orders[editKey()]; save(); render(); return; }
+    const before = contentSnapshot();
+    if (method === 'manual') { delete state.orders[editKey()]; save(); record('恢复手动顺序', before); render(); return; }
     const ordered = [...currentItems];
     const original = new Map(ordered.map((item, index) => [chartItemKey(item, state.chartType), index]));
     if (method === 'rating-desc' || method === 'rating-asc') {
@@ -360,13 +497,18 @@
       });
     } else {
       const collator = new Intl.Collator(['zh-CN', 'en'], {numeric: true, sensitivity: 'base'});
+      const sortValue = item => {
+        const prefix = albumMode ? `album:${item.id}` : `item:${item.id}:${item.localId ?? item.position}`;
+        return method === 'artist'
+          ? edits()[`${prefix}:artist`] ?? (item.artists || []).map(x => x.name).join(' ')
+          : edits()[`${prefix}:name`] ?? item.name ?? '';
+      };
       ordered.sort((a, b) => {
-        const av = method === 'artist' ? (a.artists || []).map(x => x.name).join(' ') : a.name || '';
-        const bv = method === 'artist' ? (b.artists || []).map(x => x.name).join(' ') : b.name || '';
+        const av = sortValue(a), bv = sortValue(b);
         return collator.compare(av, bv) || original.get(chartItemKey(a, state.chartType)) - original.get(chartItemKey(b, state.chartType));
       });
     }
-    state.orders[editKey()] = ordered.map(item => chartItemKey(item, state.chartType)); selected.clear(); page = 0; save(); render(); $('sort-info').textContent = '排序已应用，可继续手动拖拽调整。';
+    state.orders[editKey()] = ordered.map(item => chartItemKey(item, state.chartType)); selected.clear(); page = 0; save(); record('应用排序', before); render(); showStatus('排序已应用，可继续手动拖拽调整。');
   }
   $('sort-method').addEventListener('change', applySort);
   installChartDrag({
@@ -375,26 +517,38 @@
     select: updateSelection,
     move: (target, after) => {
       const order = currentItems.map(item => chartItemKey(item, state.chartType));
-      state.orders[editKey()] = moveChartSelection(order, selected, target, after);
-      save(); render();
+      const next = moveChartSelection(order, selected, target, after);
+      if (next === order) return;
+      const before = contentSnapshot();
+      state.orders[editKey()] = next;
+      save(); record('调整顺序', before); render();
     }
   });
   function seasonControl() {
     const holder = $('season-choices'); holder.replaceChildren();
-    const seasons = window.PLAYLIST_SEASONS || [
-      {id: 'spring', name: '春日新芽'}, {id: 'summer', name: '盛夏唱片'},
-      {id: 'autumn', name: '秋日唱片'}, {id: 'winter', name: '冬夜蓝调'}
-    ];
-    seasons.forEach(season => {
-      const button = text('button', `season-choice season-choice--${season.id}`, season.name);
-      button.type = 'button'; button.dataset.season = season.id; button.setAttribute('aria-pressed', String(state.season === season.id));
-      button.addEventListener('click', event => { event.preventDefault(); state.theme = 'seasonal'; state.season = season.id; save(); render(); }); holder.append(button);
+    seasons.forEach(id => {
+      const button = text('button', `season-choice season-choice--${id}`, window.THEMES?.[id]?.name || id);
+      button.type = 'button'; button.dataset.season = id; button.setAttribute('aria-pressed', String(state.season === id));
+      button.addEventListener('click', event => { event.preventDefault(); state.theme = 'seasonal'; state.season = id; save(); render(); }); holder.append(button);
+    });
+  }
+  function galleryControl() {
+    const holder = $('gallery-variant-choices'); holder.replaceChildren();
+    [['framed', '装裱'], ['simple', '简单']].forEach(([id, name]) => {
+      const button = text('button', 'season-choice', name);
+      button.type = 'button'; button.dataset.variant = id; button.setAttribute('aria-pressed', String(state.galleryVariant === id));
+      button.addEventListener('click', event => { event.preventDefault(); state.galleryVariant = id; save(); render(); }); holder.append(button);
     });
   }
   themes.forEach(theme => {
     const button = text('button', `theme-choice theme-choice--${theme.id}`, '');
     button.type = 'button'; button.dataset.theme = theme.id;
-    button.append(text('span', 'theme-swatch', theme.badge), text('strong', '', theme.name), text('small', '', theme.caption));
+    // A miniature of the poster this theme produces, instead of an emoji badge.
+    const swatch = text('span', 'theme-swatch', '');
+    const swatchGrid = text('span', 'theme-swatch__grid', '');
+    for (let index = 0; index < 6; index++) swatchGrid.append(text('span', 'theme-swatch__cell', ''));
+    swatch.append(text('span', 'theme-swatch__title', ''), swatchGrid);
+    button.append(swatch, text('strong', '', theme.name), text('small', '', theme.caption));
     button.addEventListener('click', () => { state.theme = theme.id; save(); render(); });
     $('theme-options').append(button);
   });
@@ -427,14 +581,14 @@
     const button = event.target.closest('.theme-choice');
     if (button?.dataset.theme === 'seasonal') $('season-options').hidden = false;
   });
-  function activeTheme() { return state.theme === 'seasonal' ? (state.season || 'spring') : state.theme; }
+  function activeTheme() { return state.theme === 'seasonal' ? (state.season || seasons[0]) : state.theme; }
   function addElement(element) { state.customElements ||= []; state.customElements.push({id: crypto.randomUUID?.() || `${Date.now()}-${Math.random()}`, x: 8, y: 28, width: 24, rotation: 0, layer: 'top', z: 20, scope: $('custom-scope').value, page: page + 1, ...element}); save(); render(); }
   $('custom-text-add').addEventListener('click', () => { const value = $('custom-text').value.trim(); if (!value) return; addElement({kind: 'text', name: value.slice(0, 20), text: value, width: 28, color: $('custom-ink').value}); $('custom-text').value = ''; });
   $('custom-text').addEventListener('keydown', event => { if (event.key === 'Enter') { event.preventDefault(); $('custom-text-add').click(); } });
   $('custom-font').addEventListener('input', () => { const id = activeTheme(); state.themeOptions ||= {}; state.themeOptions[id] ||= {}; state.themeOptions[id].font = $('custom-font').value; save(); render(); });
   ['custom-ink', 'custom-accent'].forEach(id => $(id).addEventListener('input', () => { const key = id === 'custom-ink' ? 'ink' : 'accent', themeId = activeTheme(); state.themeOptions ||= {}; state.themeOptions[themeId] ||= {}; state.themeOptions[themeId][key] = $(id).value; save(); render(); }));
   $('custom-image').addEventListener('change', async () => { const file = $('custom-image').files?.[0]; if (!file) return; try { const data = await ChartAssets.normalize(file); addElement({kind:'image', name:file.name, data}); } catch (error) { showStatus(error.message, true); } finally { $('custom-image').value = ''; } });
-  function renderCustomControls() { const id = activeTheme(), options = state.themeOptions?.[id] || {}; $('season-options').hidden = state.theme !== 'seasonal'; seasonControl(); $('custom-font').value = options.font || ''; $('custom-ink').value = options.ink || '#302d26'; $('custom-accent').value = options.accent || '#b34f36'; const list = $('custom-elements'); list.replaceChildren(...(state.customElements || []).map((item, index) => { const row = text('div','custom-element-row',''); const label = text('span','custom-element-name',`${item.kind === 'image' ? '图片' : '文字'} · ${item.name || '未命名'}`); const controls = text('div', 'custom-element-actions', '');
+  function renderCustomControls() { const id = activeTheme(), options = state.themeOptions?.[id] || {}; $('season-options').hidden = state.theme !== 'seasonal'; seasonControl(); $('gallery-options').hidden = state.theme !== 'gallery'; galleryControl(); $('custom-font').value = options.font || ''; $('custom-ink').value = options.ink || '#302d26'; $('custom-accent').value = options.accent || '#b34f36'; const list = $('custom-elements'); list.replaceChildren(...(state.customElements || []).map((item, index) => { const row = text('div','custom-element-row',''); const label = text('span','custom-element-name',`${item.kind === 'image' ? '图片' : '文字'} · ${item.name || '未命名'}`); const controls = text('div', 'custom-element-actions', '');
       const size = document.createElement('input'); size.type='range'; size.min='5'; size.max='70'; size.step='1'; size.value=String(item.width || 24); size.title='大小'; size.setAttribute('aria-label','调整大小'); size.addEventListener('input',()=>{item.width=Number(size.value); const node=document.querySelector(`[data-custom-id="${CSS.escape(item.id)}"]`); if(node) node.style.width=`${item.width}%`;}); size.addEventListener('change',save);
       const rotate = document.createElement('input'); rotate.type='range'; rotate.min='-180'; rotate.max='180'; rotate.step='1'; rotate.value=String(item.rotation || 0); rotate.title='旋转'; rotate.setAttribute('aria-label','调整旋转角度'); rotate.addEventListener('input',()=>{item.rotation=Number(rotate.value); const node=document.querySelector(`[data-custom-id="${CSS.escape(item.id)}"]`); if(node) node.style.transform=`rotate(${item.rotation}deg)`;}); rotate.addEventListener('change',save);
       const layer = document.createElement('select'); layer.title='图层'; layer.setAttribute('aria-label','图层位置'); layer.innerHTML='<option value="top">最上层</option><option value="bottom">最底层</option>'; layer.value=item.layer || ((item.z || 5) <= 1 ? 'bottom' : 'top'); layer.addEventListener('change',()=>{item.layer=layer.value; item.z=layer.value==='top'?20:0; save(); render();});
@@ -445,69 +599,164 @@
     node.addEventListener('pointerdown', event => { if (event.button !== 0) return; event.preventDefault(); state.customElements.forEach(item => { item.selected = item.id === element.id; }); const start = {x: event.clientX, y: event.clientY, left: element.x ?? 72, top: element.y ?? 8}; node.setPointerCapture(event.pointerId); const move = e => { const rect = poster.getBoundingClientRect(); element.x = Math.max(0, Math.min(100 - (element.width || 18), start.left + (e.clientX - start.x) / rect.width * 100)); element.y = Math.max(0, Math.min(100 - 8, start.top + (e.clientY - start.y) / rect.height * 100)); node.style.left = `${element.x}%`; node.style.top = `${element.y}%`; }; const end = () => { node.releasePointerCapture?.(event.pointerId); node.removeEventListener('pointermove', move); node.removeEventListener('pointerup', end); save(); render(); }; node.addEventListener('pointermove', move); node.addEventListener('pointerup', end); });
     node.addEventListener('dblclick', () => { const value = element.kind === 'text' ? window.prompt('修改装饰文字', element.text || '') : null; if (value != null) { element.text = value; element.name = value.slice(0,20); save(); render(); } });
   }
-  [['chart-type', 'chartType'], ['poster-title', 'title'], ['poster-signature', 'signature'], ['poster-ratio', 'ratio'], ['poster-cover-mode', 'coverMode'], ['poster-labels', 'labels'], ['export-art', 'art'], ['editorial-palette', 'editorialPalette'], ['editorial-bg', 'editorialBg'], ['editorial-accent', 'editorialAccent']].forEach(([id, property]) => {
+  [['chart-type', 'chartType'], ['poster-title', 'title'], ['poster-signature', 'signature'], ['poster-ratio', 'ratio'], ['poster-cover-mode', 'coverMode'], ['export-art', 'art'], ['editorial-palette', 'editorialPalette'], ['editorial-bg', 'editorialBg'], ['editorial-accent', 'editorialAccent']].forEach(([id, property]) => {
     const control = $(id), checkbox = control.type === 'checkbox';
     control[checkbox ? 'checked' : 'value'] = state[property];
-    control.addEventListener('input', () => { state[property] = control[checkbox ? 'checked' : 'value']; const palettes = {acid:['#ddf23b','#da2578'],coral:['#ff604d','#7ee5ff'],violet:['#7e4be8','#f4ea3a'],mint:['#9be7c4','#a62662']};
+    control.addEventListener('input', () => { state[property] = control[checkbox ? 'checked' : 'value']; const palettes = {acid:['#ddf23b','#da2578'],coral:['#ff604d','#7ee5ff'],violet:['#7e4be8','#f4ea3a'],mint:['#9be7c4','#a62662'],linen:['#eee2cf','#9d4336'],mist:['#ccdbe1','#25475e'],sage:['#ced7c5','#265343']};
       if (property === 'editorialPalette' && palettes[state.editorialPalette]) { [state.editorialBg, state.editorialAccent] = palettes[state.editorialPalette]; $('editorial-bg').value = state.editorialBg; $('editorial-accent').value = state.editorialAccent; }
       if (['editorialBg','editorialAccent'].includes(property)) { state.editorialPalette = 'custom'; $('editorial-palette').value = 'custom'; }
       if (property === 'chartType' || property === 'art') { page = 0; selected.clear(); } if (data && ['title', 'signature'].includes(property)) edits()[property] = state[property]; save(); render(); });
   });
+  // The panel fields commit on every keystroke, so undo groups one focus session.
+  [['poster-title', '榜单标题'], ['poster-signature', '署名']].forEach(([id, label]) => {
+    const control = $(id); let before = null;
+    control.addEventListener('focus', () => { before = contentSnapshot(); });
+    control.addEventListener('blur', () => { record(`修改${label}`, before); before = null; });
+  });
+  const galleryDefaults = {margin: 3.5, gap: 1.6, size: 100};
+  function syncGallery() {
+    for (const [key, fallback] of Object.entries(galleryDefaults)) {
+      const input = $('gallery-' + key);
+      input.value = key === 'margin' ? galleryMargin(state) : state.galleryLayout?.[key] ?? fallback;
+      $(key + '-value').textContent = input.value + '%';
+    }
+  }
+  for (const key of Object.keys(galleryDefaults)) {
+    $('gallery-' + key).addEventListener('input', event => {
+      state.galleryLayout = {...state.galleryLayout, [key]: Number(event.target.value)};
+      syncGallery(); save(); render({skipList:true});
+    });
+  }
+  $('gallery-reset').addEventListener('click', () => {
+    state.galleryLayout = {}; syncGallery(); save(); render({skipList:true});
+  });
+  syncGallery();
+  const layoutFields = {
+    'list-order':'listOrder', 'list-columns':'listColumns', 'poster-ranks':'showRanks',
+    'cover-ranks':'coverRanks', 'show-score':'showScore', 'poster-grid-mode':'gridMode', 'poster-gap':'gridGap'
+  };
+  function syncLayoutControls(format) {
+    const isText = state.art === 'text';
+    $('poster-info').value = isText ? 'text' : state.infoMode;
+    $('export-art').value = state.art;
+    $('list-settings').hidden = !format.list;
+    $('cover-settings').hidden = isText;
+    $('cover-ranks-label').hidden = !format.list || !state.showRanks;
+    $('show-score-label').hidden = !state.ratingEnabled;
+    $('poster-per-page').disabled = isText;
+    for (const [id, key] of Object.entries(layoutFields)) {
+      const node = $(id);
+      node[node.type === 'checkbox' ? 'checked' : 'value'] = state[key];
+    }
+    const select = $('poster-per-page'), value = String(state.perPage);
+    if (![...select.options].some(option => option.value === value)) select.add(new Option(value + ' 项',value));
+    select.value = value;
+    const parts = [isText ? `纯文字每页 ${format.count} 项` : `${format.columns} 列 × ${format.rows} 行`];
+    if (format.list) parts.push(`${format.below ? '下方' : '右侧'}名单 ${format.listColumns} 列`);
+    parts.push(`共 ${Math.max(1, Math.ceil(currentItems.length / format.count))} 页`);
+    const dense = format.count > 100 || (format.list && format.listRows > 50);
+    $('layout-summary').textContent = parts.join(' · ') + (dense ? '。文字较小，建议分栏或分页。' : '');
+  }
+  for (const [id, key] of Object.entries(layoutFields)) {
+    $(id).addEventListener('change', ({target}) => {
+      state[key] = target.type === 'checkbox' ? target.checked : target.value;
+      save(); render({skipList:true});
+    });
+  }
+  $('poster-info').addEventListener('change', ({target}) => {
+    const first = page * layout().count;
+    state.art = target.value === 'text' ? 'text' : 'covers';
+    if (state.art === 'covers') {
+      state.infoMode = target.value;
+      state.labels = target.value === 'caption';
+    }
+    page = Math.floor(first / layout().count);
+    save(); render({skipList:true});
+  });
+  $('poster-per-page').addEventListener('change', ({target}) => {
+    state.perPage = target.value === 'all' ? 'all' : Number(target.value);
+    page = 0; save(); render({skipList:true});
+  });
   $('page-prev').addEventListener('click', () => { page--; render(); });
   $('page-next').addEventListener('click', () => { page++; render(); });
-  window.captureChartPages = (all, capture) => {
-    if (!data || !currentItems.length) throw new Error('请先导入可展示的作品');
+  window.captureChartPages = all => {
     document.activeElement?.blur();
-    const originalPage = page;
-    const format = state.art === 'text' ? {columns: state.ratio === 'wide' ? 3 : 2, rows: 12} : formats[state.ratio];
-    const pageCount = Math.ceil(currentItems.length / (format.columns * format.rows));
-    const snapshots = [];
-    const title = edits().title ?? defaultTitle();
-    try {
-      for (const number of all ? Array.from({length: pageCount}, (_, i) => i) : [page]) {
-        page = number; render();
-        snapshots.push({page: number + 1, ...capture($('poster-mount').firstElementChild)});
-      }
-    } finally { page = originalPage; render(); }
-    return {title, snapshots};
+    if (!currentItems.length) throw new Error('请先导入可展示的作品');
+    const count = Math.ceil(currentItems.length / layout().count);
+    const numbers = all ? Array.from({length: count}, (_, i) => i) : [page];
+    return {
+      title: edits().title ?? defaultTitle(), ratio: state.ratio,
+      snapshots: numbers.map(i => {
+        const format = layout(i);
+        return {page:i + 1, poster:makePage(i, true, format), layout:format};
+      })
+    };
   };
-  // Export needs to switch the live poster to each page in turn so SnapDOM
-  // captures the right DOM, then restore whatever the user was viewing.
-  window.getPosterPage = () => page;
-  window.setPosterPage = value => { page = value; render(); };
   $('reset-poster-text').addEventListener('click', () => {
     if (!data) return;
+    const before = contentSnapshot();
     delete state.textEdits[editKey()];
     state.title = data.playlist.name; state.signature = 'MY YEAR IN MUSIC';
     $('poster-title').value = state.title; $('poster-signature').value = state.signature;
-    save(); render();
+    save(); record('恢复默认文字', before); render();
   });
   window.addEventListener('playlist-refresh', event => {
     for (const id of [String(event.detail), `${event.detail}:albums`]) { delete state.orders[id]; delete state.textEdits[id]; }
-    save();
+    save(); window.chartHistory.reset();
   });
-  window.addEventListener('playlist-loaded', event => { data = event.detail; if (data.preferredType) { state.chartType = data.preferredType; $('chart-type').value = state.chartType; } imported = true; page = 0; selected.clear(); if (state.playlistId !== data.playlist.id) { state.title = data.playlist.name; state.playlistId = data.playlist.id; $('poster-title').value = state.title; save(); } render(); });
-  window.addEventListener('playlist-updated', event => { if (data?.playlist.id === event.detail.playlist.id) { data = event.detail; render(); } });
+  window.addEventListener('playlist-loaded', event => {
+    data = event.detail;
+    filterText = filterInput.value = '';
+    openKey = null;
+    if (data.preferredType) state.chartType = $('chart-type').value = data.preferredType;
+    imported = true;
+    page = 0;
+    selected.clear();
+    if (state.playlistId !== data.playlist.id) {
+      state.title = data.playlist.name;
+      state.playlistId = data.playlist.id;
+      save();
+    }
+    window.chartHistory.reset();
+    render();
+  });
+  window.addEventListener('playlist-updated', event => { if (data?.playlist.id === event.detail.playlist.id) { data = event.detail; imported = true; render(); } });
   window.addEventListener('playlist-cleared', () => { imported = false; data = sample; page = 0; selected.clear(); render(); });
-  fetch('sample-playlist.json').then(response => { if (!response.ok) throw new Error('sample'); return response.json(); }).then(value => { sample = value; if (!imported) { data = sample; render(); } }).catch(() => { if (!imported) $('preview-source').textContent = '请导入歌单以开始预览'; });
+  fetch('sample-playlist.json').then(response => { if (!response.ok) throw new Error('sample'); return response.json(); }).then(value => { sample = value; if (!imported) { data = sample; render(); window.showSamplePosters(value.items); } }).catch(() => { if (!imported) $('preview-source').textContent = '请导入歌单以开始预览'; });
+  window.hasUserChart = () => imported;
   window.getProjectState = () => { document.activeElement?.blur(); return {playlist: structuredClone(data), design: structuredClone(state)}; };
   window.loadProjectState = async project => {
-    state = {...state, ...project.design};
-    for (const [id, property] of [['chart-type','chartType'],['poster-title','title'],['poster-signature','signature'],['poster-ratio','ratio'],['poster-cover-mode','coverMode'],['poster-labels','labels'],['export-art','art'],['editorial-palette','editorialPalette'],['editorial-bg','editorialBg'],['editorial-accent','editorialAccent']]) {
+    const design = {...project.design};
+    normalizePosterLayout(design);
+    state = {...state, galleryLayout:{}, ...design};
+    syncGallery();
+    if (!['framed', 'simple'].includes(state.galleryVariant)) state.galleryVariant = 'framed';
+    for (const [id, property] of [['chart-type','chartType'],['poster-title','title'],['poster-signature','signature'],['poster-ratio','ratio'],['poster-cover-mode','coverMode'],['export-art','art'],['editorial-palette','editorialPalette'],['editorial-bg','editorialBg'],['editorial-accent','editorialAccent']]) {
       const control = $(id); control[control.type === 'checkbox' ? 'checked' : 'value'] = state[property];
     }
     renderCustomControls();
     $('rating-enabled').checked = Boolean(state.ratingEnabled); $('rating-settings').hidden = !state.ratingEnabled;
     $('rating-mode').value = state.ratingMode === 'levels' ? 'levels' : 'stars'; $('rating-levels').value = state.ratingLevels || '💣, C, B, A, A+';
+    window.chartHistory.reset();
     save(); await window.updateImportedData(project.playlist, true);
   };
+  window.appendChartPage = async result => {
+    const before = contentSnapshot();
+    const stored = window.updateImportedData(result);
+    record('追加歌单', before);
+    await stored;
+  };
   window.addChartItem = async entry => {
-    data.items.push({...entry, position: data.items.length}); data.sourceCount = data.items.length; data.playlist.count = data.items.length;
-    await window.updateImportedData(data);
+    const before = contentSnapshot();
+    data.items.push({...entry, localId: crypto.randomUUID(), position: data.items.length});
+    if (String(data.playlist.id).startsWith('manual:')) data.sourceCount = data.playlist.count = data.items.length;
+    const stored = window.updateImportedData(data);
+    record('添加作品', before);
+    await stored;
   };
   window.deleteChartItem = async (item, albumMode = false) => {
     if (!data?.items) return;
-    const before = {playlist: structuredClone(data), design: structuredClone(state)};
+    const before = contentSnapshot();
     const removedKeys = new Set();
     if (albumMode) {
       const albumId = String(item.album?.id ?? item.id);
@@ -518,13 +767,12 @@
       });
       removedKeys.add(chartItemKey(item, 'albums'));
     } else {
-      const index = data.items.findIndex(track => String(track.id) === String(item.id) && Number(track.position) === Number(item.position));
+      const index = data.items.findIndex(track => chartItemKey(track, 'songs') === chartItemKey(item, 'songs'));
       if (index < 0) return;
       data.items.splice(index, 1);
       removedKeys.add(chartItemKey(item, 'songs'));
     }
-    data.sourceCount = data.items.length;
-    data.playlist.count = data.items.length;
+    if (String(data.playlist.id).startsWith('manual:')) data.sourceCount = data.playlist.count = data.items.length;
     if (data.coverOverrides) for (const key of removedKeys) {
       delete data.coverOverrides[key];
       delete data.coverOverrides[key.replace(/^song:/, 'album:')];
@@ -534,8 +782,11 @@
       const id = `${data.playlist.id}${chartType === 'albums' ? ':albums' : ''}`;
       state.orders[id] = (state.orders[id] || []).filter(key => !removedKeys.has(key));
     }
-    await window.updateImportedData(data);
-    window.dispatchEvent(new CustomEvent('chart-deleted', {detail: {name: item.name || item.id, before}}));
+    save();
+    const stored = window.updateImportedData(data);
+    record('删除作品', before);
+    window.dispatchEvent(new CustomEvent('chart-deleted', {detail: {name: item.name || item.id}}));
+    await stored;
   };
   if (window.EyeDropper) {
     $('pick-color').hidden = false;
@@ -547,8 +798,8 @@
     const chart = chartData();
     const items = applyChartOrder(chart.items, state.orders[editKey()] || [], state.chartType);
     return {title: edits().title ?? defaultTitle(), type: state.chartType, items: items.map((item, index) => {
-      const itemKey = albumMode ? `album:${item.id}` : `item:${item.id}:${item.position ?? index + 1}`;
-      return {rank: index + 1, name: edits()[`${itemKey}:name`] ?? item.name ?? `未匹配歌曲 ${item.id}`, artists: edits()[`${itemKey}:artist`] ?? (item.artists || []).map(a => a.name).join(' / '), album: item.album?.name || '', sourceId: item.id};
+      const itemKey = albumMode ? `album:${item.id}` : `item:${item.id}:${item.localId ?? item.position ?? index + 1}`;
+      return {rank: index + 1, name: edits()[`${itemKey}:name`] ?? item.name ?? `未匹配歌曲 ${item.id}`, artists: edits()[`${itemKey}:artist`] ?? (item.artists || []).map(a => a.name).join(' / '), album: edits()[`${itemKey}:album`] ?? item.album?.name ?? '', sourceId: item.id};
     }), unresolved: chart.unresolved};
   };
 })();

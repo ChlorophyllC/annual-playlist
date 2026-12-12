@@ -63,25 +63,64 @@ window.ChartAssets = (() => {
       location.hostname === 'chlorophyllc.github.io';
   }
   function dataURL(blob) { return new Promise((resolve, reject) => { const reader = new FileReader(); reader.onload = () => resolve(reader.result); reader.onerror = () => reject(reader.error); reader.readAsDataURL(blob); }); }
-  async function normalize(blob) {
+  async function normalize(blob, remote = false, maxEdge = 1600) {
     if (blob.size > 20 * 1024 * 1024) throw new Error('请选择小于 20MB 的图片');
     const url = URL.createObjectURL(blob);
     try {
       const image = new Image(); image.src = url; await image.decode();
-      const factor = Math.min(1, 1600 / Math.max(image.naturalWidth, image.naturalHeight));
+      const factor = Math.min(1, maxEdge / Math.max(image.naturalWidth, image.naturalHeight));
+      // Keep downloaded JPEGs compact inside SVG pages. Uploaded originals
+      // retain the existing lossless PNG storage format.
+      const jpeg = remote && /^image\/jpe?g$/i.test(blob.type);
+      if (jpeg && factor === 1) return dataURL(blob);
       const canvas = document.createElement('canvas'); canvas.width = Math.max(1, Math.round(image.naturalWidth * factor)); canvas.height = Math.max(1, Math.round(image.naturalHeight * factor));
       canvas.getContext('2d').drawImage(image, 0, 0, canvas.width, canvas.height);
-      return canvas.toDataURL('image/png');
+      const result = canvas.toDataURL(jpeg ? 'image/jpeg' : 'image/png', .98);
+      canvas.width = canvas.height = 0;
+      return result;
     } finally { URL.revokeObjectURL(url); }
   }
-  async function cover(url) {
+  async function cover(url, maxEdge = 1600) {
     if (/^data:image\/(png|jpeg|webp);base64,/i.test(url)) return url;
     if (!/^https?:\/\//i.test(url)) throw new Error('请输入图片链接，而不是作品页面地址');
-    let response;
-    if (localServer()) response = await fetch(api('api/cover') + '?url=' + encodeURIComponent(url), {signal: AbortSignal.timeout(30000)});
-    if (!response?.ok) response = await fetch(url, {signal: AbortSignal.timeout(20000), referrerPolicy: 'no-referrer'});
-    if (!response.ok) throw new Error('封面暂时无法下载，可上传本地图片');
-    return normalize(await response.blob());
+    const direct = new URL(url);
+    const netease = /^p\d+\.music\.126\.net$/.test(direct.hostname);
+    if (netease) {
+      // Preview <img> requests may cache a non-CORS response or an enormous
+      // original. Ask the CDN for an export-sized version of the same cover.
+      direct.protocol = 'https:';
+      const size = [480, 800, 1200, 1600].find(n => n >= maxEdge) || 1600;
+      direct.searchParams.set('param', size + 'y' + size);
+    }
+    const sources = [];
+    // The bundled Cloudflare Worker only serves metadata. Only the local
+    // server and custom backends can provide the optional cover endpoint.
+    const proxy = new URL(api('api/cover'), location.href);
+    if (localServer() && !proxy.hostname.endsWith('.workers.dev')) {
+      proxy.searchParams.set('url', netease ? direct.href : url);
+      sources.push(proxy.href);
+    }
+    sources.push(direct.href);
+    if (netease) direct.searchParams.set('param', '1200y1200');
+    sources.push(direct.href);
+    for (const [i, source] of sources.entries()) {
+      const retry = i === sources.length - 1;
+      if (retry) await new Promise(resolve => setTimeout(resolve, 450));
+      try {
+        const response = await fetch(source, {
+          signal: AbortSignal.timeout(12000), referrerPolicy: 'no-referrer',
+          cache: retry ? 'reload' : 'default'
+        });
+        if (!response.ok) throw new Error('封面请求失败');
+        const data = await normalize(await response.blob(), true, maxEdge);
+        if (data.startsWith('data:image/')) return data;
+      } catch (error) {
+        // A transport error, truncated body or failed decode must all try
+        // the next source, just like a non-2xx response.
+        if (retry) throw error;
+      }
+    }
+    throw new Error('封面暂时无法下载，可上传本地图片');
   }
   return {store, restore, clear, api, localServer, dataURL, normalize, cover};
 })();

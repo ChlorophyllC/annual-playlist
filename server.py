@@ -18,11 +18,12 @@ def fetch_cover(url):
             or parsed.port not in (None, 80, 443)
             or not allowed_hosts):
         raise ValueError("不支持的封面地址")
-    # A 1200px cover exceeds the largest cover slot in a 3200px poster and
-    # avoids downloading oversized originals (some exceed 18 MB).
+    # Keep the same bounded export sizes as the direct CDN request. Some
+    # unscaled originals exceed 18 MB.
     query = urllib.parse.parse_qs(parsed.query)
     if (parsed.hostname or "").endswith(".music.126.net"):
-        query["param"] = ["1200y1200"]
+        size = query.get("param", [""])[0]
+        query["param"] = [size if size in ("480y480", "800y800", "1200y1200", "1600y1600") else "1200y1200"]
     secure_url = urllib.parse.urlunsplit(("https", parsed.hostname, parsed.path, urllib.parse.urlencode(query, doseq=True), ""))
     result = subprocess.run(["curl", "--fail", "--silent", "--show-error", "--max-time", "20",
                              "--max-filesize", "8388608", secure_url], capture_output=True, timeout=25)
@@ -95,8 +96,8 @@ def fetch_playlist(value, requested_start=1, requested_end=100):
     source_count = len(ids)
     ids = ids[start - 1:end]
     songs = []
-    for start in range(0, len(ids), 300):
-        payload = json.dumps([{"id": song_id} for song_id in ids[start:start + 300]], separators=(",", ":")).encode()
+    for offset in range(0, len(ids), 300):
+        payload = json.dumps([{"id": song_id} for song_id in ids[offset:offset + 300]], separators=(",", ":")).encode()
         result = get_json("https://music.163.com/api/v3/song/detail", b"c=" + urllib.parse.quote_from_bytes(payload).encode())
         if result.get("code") != 200:
             raise ValueError("歌曲详情请求失败，请稍后重试")
@@ -155,6 +156,13 @@ def search_netease(query, chart_type):
     return {"results": results}
 
 class Handler(SimpleHTTPRequestHandler):
+    def end_headers(self):
+        # Local development only: make the browser revalidate every file, so a
+        # cached script can never be paired with a newer page.
+        if not self.path.startswith("/api/"):
+            self.send_header("Cache-Control", "no-cache")
+        super().end_headers()
+
     def do_GET(self):
         parsed = urllib.parse.urlsplit(self.path)
         if parsed.path != "/api/cover":
