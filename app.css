@@ -304,6 +304,7 @@ button.icon-button svg { width: 15px; height: 15px; fill: none; stroke: currentC
 .panel-section .check-label { display: flex; align-items: center; gap: 8px; margin-top: 4px; font-size: 13px; font-weight: 500; color: var(--ink); }
 .export-button { width: 100%; min-height: 40px; }
 #export-downloads a { font-size: 13px; color: var(--accent-text); }
+#export-downloads video { display:block; width:100%; max-height:36vh; margin-bottom:8px; background:#111; }
 
 /* theme picker: each option is a miniature of the poster it produces */
 #theme-options { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
@@ -340,9 +341,9 @@ button.icon-button svg { width: 15px; height: 15px; fill: none; stroke: currentC
 .theme-choice--editorial { --sw-paper: #ddf23b; --sw-ink: #da2578; --sw-cover: #da2578; --sw-cover-2: #17171a; --sw-cover-3: #f6f0e2; }
 .theme-choice--seasonal { --sw-paper: #f3f1ea; --sw-ink: #302d26; }
 .theme-choice--seasonal .theme-swatch__cell:nth-child(4n+1) { background: #cfe9d6; }
-.theme-choice--seasonal .theme-swatch__cell:nth-child(4n+2) { background: #5aa7ea; }
+.theme-choice--seasonal .theme-swatch__cell:nth-child(4n+2) { background: #61c6ed; }
 .theme-choice--seasonal .theme-swatch__cell:nth-child(4n+3) { background: #b55336; }
-.theme-choice--seasonal .theme-swatch__cell:nth-child(4n) { background: #d9edf2; }
+.theme-choice--seasonal .theme-swatch__cell:nth-child(4n) { background: #172e50; }
 
 /* Each theme-specific block reads as its own group under the theme list. */
 #gallery-options,
@@ -636,6 +637,20 @@ input[type=checkbox].sort-check:checked::after {
 .dialog__status.is-error { color: var(--danger); }
 .dialog__body { padding: 16px 20px 20px; overflow-y: auto; max-height: calc(100vh - 190px); }
 .dialog-section { display: grid; gap: 10px; }
+#headline-dialog { width:min(460px,calc(100vw - 24px)); }
+#headline-dialog .dialog__body { max-height:calc(100dvh - 50px); }
+#headline-dialog h2 { font-size:17px; margin:0; }
+#headline-dialog .form-row { justify-content:space-between; }
+#headline-dialog textarea { width:100%; font:500 16px/1.3 var(--label, sans-serif); }
+#headline-preview {
+  height:clamp(100px,23dvh,210px); display:grid; place-items:center; padding:12px;
+  background:var(--issue-panel); overflow:hidden; border-radius:var(--radius-s);
+}
+#headline-preview.is-tape { height:clamp(80px,14dvh,130px); background:var(--issue-bg); }
+#headline-preview svg { position:static; transform:none; width:100%; height:100%; max-height:100%; min-height:0; }
+#headline-preview text { fill:currentColor; }
+#poster-mount .issue-front svg[role=button] { cursor:text; pointer-events:auto; }
+#poster-mount .issue-front svg[role=button]:is(:hover,:focus-visible) { outline:2px dashed currentColor; }
 #cover-warning { width: min(480px, calc(100vw - 24px)); }
 #cover-warning-items { max-height: 30vh; overflow: auto; overflow-wrap: anywhere; padding-left: 1.5em; color: var(--ink-2); }
 .cover-warning-actions { display: flex; flex-wrap: wrap; gap: 8px; }
@@ -896,3 +911,83 @@ label.is-busy { pointer-events: none; opacity: .6; }
 #poster-mount .directory-line.is-linked {
   background:color-mix(in srgb,var(--drop-ink) 26%,transparent);
 }
+
+.theme-choice--annual { --sw-paper:#f3df47; --sw-ink:#171619; --sw-cover:#ed368c; --sw-cover-2:#fffdf7; --sw-cover-3:#262527; }
+.theme-choice--annual .theme-swatch__title { width:100%; border-radius:0; }
+.theme-choice--annual .theme-swatch__cell:first-child { grid-column:span 2; grid-row:span 2; }
+#issue-options { display:grid; gap:8px; min-width:0; margin-top:6px; border-top:1px solid var(--line); padding-top:14px; }
+#issue-options input { min-width:0; width:100%; }
+.song-info .issue-review-input { min-width:0; font-size:12px; padding:4px 6px; min-height:28px; margin-top:4px; }
+#issue-colors { display:grid; gap:8px; }
+#issue-swatches { display:flex; gap:6px; padding:2px; }
+#issue-swatches button {
+  flex:1; min-width:0; min-height:30px; padding:0; border:1px solid var(--line);
+  background: linear-gradient(118deg,var(--sw-bg) 47%, var(--sw-panel) 48% 70%, var(--sw-text) 71%);
+}
+#issue-swatches button[aria-pressed=true] { outline:2px solid var(--ink); outline-offset:1px; }
+#issue-sections { border-block:1px solid var(--line); padding:10px 0; }
+#issue-sections summary { font-size:13px; font-weight:600; cursor:pointer; }
+#issue-section-count { float:right; color:var(--ink-2); font-weight:400; }
+#issue-sections p { margin:8px 0; }
+#issue-ranges { display:grid; gap:6px; margin:10px 0; }
+.issue-band { display:grid; grid-template-columns:auto 52px minmax(0,1fr) 26px 26px; align-items:center; gap:4px; font-size:12px; font-variant-numeric:tabular-nums; }
+.issue-band button,.issue-band select,.issue-band input { min-width:0; width:100%; padding:3px; font-size:12px; min-height:31px; }
+.issue-band button { font-size:16px; }
+.issue-band input { text-align:center; appearance:textfield; }
+.issue-band input::-webkit-inner-spin-button { appearance:none; }
+#issue-reset { width:100%; font-size:12px; }
+
+/* Special issues keep their editions together above the regular collection. */
+#issue-themes .theme-choice {
+  width:100%; grid-template-columns:76px 1fr auto; grid-template-rows:auto auto;
+  align-items:center; gap:2px 14px; padding:10px;
+}
+#issue-themes .theme-swatch {
+  grid-row:1/3; width:100%; aspect-ratio:1.24; padding:6px;
+  background:radial-gradient(#18161955 .6px,transparent .9px) 0 0/4px 4px,var(--sw-paper);
+}
+#issue-themes strong { align-self:end; font:italic 900 25px/1.2 Georgia,serif; letter-spacing:-.06em; }
+#issue-themes small { grid-column:2; align-self:start; }
+#issue-themes button::after {
+  content:""; grid-row:1/3; grid-column:3; margin-right:6px; width:8px; height:8px;
+  border-right:2px solid; border-bottom:2px solid; color:var(--ink-3); transform:rotate(45deg);
+}
+#issue-themes button[aria-pressed=true]::after { color:var(--accent); }
+#issue-themes button[aria-expanded=true]::after { transform:rotate(225deg); }
+#issue-options { border:0; padding:0; margin:0 0 8px; }
+#issue-variants { display:grid; grid-template-columns:repeat(2,1fr); gap:6px; }
+#issue-variants button {
+  display:flex; align-items:center; justify-content:center; gap:10px; padding:6px;
+  font:700 16px/1 'Courier New',monospace;
+}
+#issue-variants button[aria-pressed=true] { color:var(--accent-text); border-color:var(--accent); }
+#issue-variants button::before {
+  content:""; width:36px; height:30px; border-radius:2px;
+  background:repeating-linear-gradient(#ed2487 0 3px,#fffaf0 3px 4px) 45% 50% / 16px 16px no-repeat,
+    radial-gradient(#a04527 .7px,transparent .9px) 0 0 / 4px 4px,#f4dc47;
+}
+#issue-themes[data-cover=tape] .theme-swatch > * { visibility:hidden; }
+#issue-themes[data-cover=tape] .theme-swatch,
+#issue-variants [data-issue-theme="02"]::before {
+  background:linear-gradient(#fff3dc 0 0) center / 90% 22% no-repeat,
+    repeating-conic-gradient(#542525 0 25%,transparent 25% 50%) center / 50% 50%,#fb301b;
+}
+#issue-cover-type { display:flex; justify-content:space-between; font-size:12px; }
+.theme-choice--basic { --sw-paper:#f7f7f5; --sw-ink:#151515; --sw-cover:#252526; --sw-cover-2:#aaa; --sw-cover-3:#666; }
+.theme-choice--basic { grid-column:1/-1; grid-template-columns:60px 1fr; gap:1px 12px; }
+.theme-choice--basic .theme-swatch { grid-row:1/3; aspect-ratio:1.35; gap:3px; padding:5px; }
+.theme-choice--basic strong { align-self:end; }
+.theme-choice--basic small { align-self:start; }
+.theme-choice--chroma { --sw-paper:linear-gradient(145deg,#ffa295,#ffe998,#82dfcd,#969afa); --sw-ink:#221e31; }
+.theme-choice--chroma .theme-swatch__cell:nth-child(1) { background:#da483e; }
+.theme-choice--chroma .theme-swatch__cell:nth-child(2) { background:#eb8841; }
+.theme-choice--chroma .theme-swatch__cell:nth-child(3) { background:#ffcc56; }
+.theme-choice--chroma .theme-swatch__cell:nth-child(4) { background:#319673; }
+.theme-choice--chroma .theme-swatch__cell:nth-child(5) { background:#255393; }
+.theme-choice--chroma .theme-swatch__cell:nth-child(6) { background:#854593; }
+#basic-options,#chroma-options,#motion-options { display:grid; gap:8px; min-width:0; }
+#basic-options input { width:100%; min-width:0; }
+#basic-options label { display:flex; align-items:center; justify-content:space-between; }
+#basic-options input[type=color] { width:50px; height:30px; padding:2px; }
+#chroma-strip { height:14px; border-radius:4px; }
+#workspace-name,#playlist-name,#poster-title,.stage__source { font-family:var(--font-ui); }

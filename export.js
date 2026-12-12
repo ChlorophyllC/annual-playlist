@@ -49,8 +49,8 @@
 
   // Measure the export page itself, including its selected scale. A shadow
   // root keeps editor styles, zoom and screen size out of these coordinates.
-  function measureCovers(root, images, scale) {
-    if (!images.length) return [];
+  function measureCovers(root, images, scale, motion) {
+    if (!images.length && !motion) return {placements:[]};
     const host = document.createElement('div');
     host.style.cssText = 'position:fixed;inset:0;opacity:0;overflow:hidden;pointer-events:none';
     host.inert = true;
@@ -73,12 +73,13 @@
         for (const [node, key, px] of borders) node.style[key] = px + 'px';
       }
       const origin = root.getBoundingClientRect();
-      return images.map(img => {
+      const scene = motion && IssueMotion.measure(root, origin);
+      const placements = images.map(img => {
         const rect = img.getBoundingClientRect();
         const css = getComputedStyle(img);
         const transform = getComputedStyle(img.parentElement).transform;
         const matrix = transform === 'none' ? null : new DOMMatrix(transform);
-        // In the summer theme, the bounding rect includes the sleeve's
+        // For tilted covers, the bounding rect includes the sleeve's
         // rotation. Its center is unchanged, but use the unrotated size.
         // Snap shared edges in the poster's own CSS pixels before scaling,
         // just as the browser paints the sleeve and its outline.
@@ -94,6 +95,7 @@
           y:matrix ? rect.top - origin.top + rect.height / 2 : top + height / 2,
           angle:matrix ? Math.atan2(matrix.b, matrix.a) : 0};
       });
+      return {placements, scene};
     } finally {
       host.remove();
       root.remove();
@@ -163,10 +165,11 @@
     root.append(style, poster);
     // Decoding the outer SVG does not guarantee that WebKit has painted
     // nested cover images. Use the decoded originals directly on the canvas.
-    const placements = measureCovers(root, images, longEdge / 1600);
+    const motion = format==='video';
+    const {placements,scene} = measureCovers(root, images, longEdge / 1600, motion);
     for (const img of images) img.remove();
-    const overlays = placements.length ? [...poster.querySelectorAll(
-      '.poster-cover > :is(.poster-rank,.poster-rating,.theme-art-ornament,.summer-pin),.custom-poster-element'
+    const overlays = placements.length || motion ? [...poster.querySelectorAll(
+      '.poster-cover > :is(.poster-rank,.poster-rating,.theme-art-ornament),.custom-poster-element,.tape-frame,.tape-count,.tape-headline'
     )] : [];
     try {
       const ctx = canvas.getContext('2d');
@@ -177,13 +180,28 @@
         throw new Error('画布未完整绘制，请降低分辨率或每页数量重试');
       }
       for (const placement of placements) paintCover(ctx, placement);
+      let overlay;
       if (overlays.length) {
         // Keep the same layout for the transparent foreground, including
         // clipping, text metrics, rotations and the theme's stacking order.
         poster.style.visibility = 'hidden';
-        for (const node of overlays) node.style.visibility = 'visible';
-        await paintLayer(ctx, root);
+        const headline = scene?.tape && poster.querySelector('.tape-headline');
+        if (headline) {
+          // Isolate the moving type so fixed marks and user annotations stay put.
+          scene.typeLayer = document.createElement('canvas');
+          scene.typeLayer.width=canvas.width; scene.typeLayer.height=canvas.height;
+          headline.style.visibility = 'visible';
+          await paintLayer(scene.typeLayer.getContext('2d'), root);
+          headline.style.visibility = 'hidden';
+        }
+        for (const node of overlays) if (node !== headline) node.style.visibility = 'visible';
+        if (motion) {
+          overlay = document.createElement('canvas');
+          overlay.width=canvas.width; overlay.height=canvas.height;
+        }
+        await paintLayer(motion ? overlay.getContext('2d') : ctx, root);
       }
+      if (motion) return await IssueMotion.record(canvas,placements,scene,overlay);
       const mime = format === 'jpeg' ? 'image/jpeg' : 'image/png';
       return await new Promise((resolve, reject) => canvas.toBlob(blob => blob ? resolve(blob) : reject(new Error('图片编码失败')), mime, .94));
     } finally {
@@ -227,11 +245,13 @@
     running = true; downloads.replaceChildren();
     setBusy(trigger, '正在导出…');
     try {
-      const format = document.getElementById('export-format').value;
-      const longEdge = Number(document.getElementById('export-quality').value);
-      const all = document.getElementById('export-scope').value === 'all';
+      const motion = trigger === IssueMotion.button;
+      const format = motion ? 'video' : document.getElementById('export-format').value;
+      const longEdge = motion ? 1600 : Number(document.getElementById('export-quality').value);
+      const all = !motion && document.getElementById('export-scope').value === 'all';
       await document.fonts.ready;
-      const {title, ratio, snapshots} = window.captureChartPages(all);
+      const {title, ratio, snapshots} = window.captureChartPages(all,motion);
+      if (motion && snapshots[0].layout.issue!=='front') throw new Error('请选择分级特刊');
       let skipped = 0;
       const safeTitle = (title || '年度歌单').replace(/[<>:"/\\|?*\x00-\x1f]/g, '_').slice(0, 70);
       const files = [];
@@ -251,22 +271,31 @@
         setBusy(trigger, progress + '…');
         const blob = await rasterize(page.poster, ratio, longEdge, format, prepared.covers, artwork);
         page.poster = null;
-        files.push({name: `${safeTitle}-${String(page.page).padStart(2, '0')}.${format === 'jpeg' ? 'jpg' : 'png'}`, blob});
+        files.push({name: motion ? `${safeTitle}-封面.${IssueMotion.extension}` : `${safeTitle}-${String(page.page).padStart(2, '0')}.${format === 'jpeg' ? 'jpg' : 'png'}`, blob});
       }
       const blob = all ? await zip(files) : files[0].blob;
       if (downloadURL) URL.revokeObjectURL(downloadURL);
       downloadURL = URL.createObjectURL(blob);
+      if (motion) {
+        const preview = document.createElement('video');
+        preview.src = downloadURL;
+        preview.controls = preview.loop = preview.muted = preview.playsInline = true;
+        preview.setAttribute('aria-label','导出的特刊动态封面');
+        downloads.append(preview);
+      }
       const link = document.createElement('a'); link.href = downloadURL;
       link.download = all ? `${safeTitle}.zip` : files[0].name; link.textContent = '再次下载'; downloads.append(link); link.click();
-      showStatus(`已生成 ${files.length} 张图片，长边 ${longEdge} px。${skipped ? ` ${skipped} 张封面未取得，已保留空位。` : ''}`);
+      const result = motion ? '已生成 4 秒封面短视频。' : `已生成 ${files.length} 张图片，长边 ${longEdge} px。`;
+      showStatus(`${result}${skipped ? ` ${skipped} 张封面未取得，已保留空位。` : ''}`);
     } catch (error) {
-      const suggestion = document.getElementById('export-quality').value === '4800' ? '。可切换到 3200 px 或分批导出。' : '';
+      const suggestion = trigger !== IssueMotion.button && document.getElementById('export-quality').value === '4800' ? '。可切换到 3200 px 或分批导出。' : '';
       showStatus(`导出失败：${error.message || '请重试'}${suggestion}`, true);
     } finally {
       clearBusy(trigger);
       running = false;
     }
   }
+  IssueMotion.button.addEventListener('click', () => runExport(IssueMotion.button));
   window.runExport = runExport;
   button.addEventListener('click', () => runExport(button));
 })();

@@ -43,7 +43,7 @@ window.posterView = (() => {
   byId('zoom-in').onclick = () => setZoom(zoom + .25);
   byId('zoom-fit').onclick = () => setZoom(1);
   canvas.addEventListener('dblclick', event => {
-    if (event.target.closest('[contenteditable=true],[contenteditable=plaintext-only], [data-custom-id]')) return;
+    if (event.target.closest('[contenteditable=true],[contenteditable=plaintext-only], [data-custom-id], svg[role=button]')) return;
     const box = canvas.getBoundingClientRect();
     setZoom(zoom > 1 ? 1 : 2, event.clientX - box.left - box.width/2, event.clientY - box.top - box.height/2);
   });
@@ -85,6 +85,7 @@ window.posterView = (() => {
     if (!document.fullscreenElement && isFull()) setFull(false);
   });
   window.addEventListener('keydown', event => {
+    if (event.target.closest('dialog')) return;
     if (event.key === 'Escape' && isFull() && !event.target.isContentEditable) {
       full.click(); return;
     }

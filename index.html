@@ -15,8 +15,8 @@
       document.documentElement.dataset.theme = saved === 'auto' ? (hour >= 6 && hour < 18 ? 'light' : 'dark') : saved;
     })();
   </script>
-  <link rel="stylesheet" href="app.css" />
-  <link rel="stylesheet" id="poster-style" href="poster.css" />
+  <link rel="stylesheet" href="app.css?v=studio-06" />
+  <link rel="stylesheet" id="poster-style" href="poster.css?v=studio-06" />
 </head>
 <body>
   <section id="welcome" class="welcome" hidden aria-labelledby="welcome-title">
@@ -128,8 +128,60 @@
         </section>
 
         <section id="panel-theme" class="panel-section" role="tabpanel" aria-labelledby="tab-theme" hidden>
-          <h3 class="group-label">风格</h3>
+          <h3 class="group-label">年度特刊</h3>
+          <div id="issue-themes"></div>
+          <div id="issue-options" hidden>
+            <span class="season-label" id="issue-theme-label">子主题</span>
+            <div id="issue-variants" role="group" aria-labelledby="issue-theme-label"></div>
+            <div id="issue-cover-type">封面类型 <strong></strong></div>
+            <label for="issue-mode">分页方式</label>
+            <select id="issue-mode">
+              <option value="auto">分级特刊 · 封面到索引</option>
+              <option value="fixed">常规排版 · 自定每页数量</option>
+            </select>
+            <div id="issue-colors">
+              <span class="season-label" id="issue-color-name">特刊配色</span>
+              <div id="issue-swatches" role="group" aria-labelledby="issue-color-name"></div>
+            </div>
+            <details id="issue-sections">
+              <summary>名次分段 <span id="issue-section-count"></span></summary>
+              <p class="hint">改动结束名次，下一段自动接续。最后一段排到榜尾。</p>
+              <div id="issue-ranges"></div>
+              <button id="issue-reset" type="button" class="ghost">恢复默认分段</button>
+            </details>
+            <label for="issue-jump">翻到</label>
+            <select id="issue-jump"></select>
+            <label for="issue-name">刊名</label>
+            <input id="issue-name" maxlength="28" placeholder="Kitschfork">
+            <label for="issue-year">时间范围</label>
+            <input id="issue-year" type="text" maxlength="32" placeholder="如 2026 夏季、近十年、2000 至今">
+            <button id="issue-headline-edit" type="button" class="ghost">编辑封面大标题</button>
+            <label for="issue-logo">自定义刊标 · 请使用有权使用的图片</label>
+            <input id="issue-logo" type="file" accept="image/png,image/jpeg,image/webp">
+            <button id="issue-clear" class="ghost" type="button">恢复默认刊标</button>
+            <p class="hint">分级特刊可在作品下方写短评，留空不印出。导出全部页面可保存整期。</p>
+          </div>
+          <h3 class="group-label">常规主题</h3>
           <div id="theme-options" class="theme-options"></div>
+          <div id="basic-options" hidden>
+            <label for="basic-color">背景颜色 <input id="basic-color" type="color" value="#f7f7f5"></label>
+            <label for="basic-upload">背景图片 · 居中铺满</label>
+            <input id="basic-upload" type="file" accept="image/png,image/jpeg,image/webp">
+            <label for="basic-opacity">图片浓度 <output id="opacity-value"></output></label>
+            <input type="range" id="basic-opacity" min="0" max="100" value="65">
+            <button id="basic-clear" type="button" class="ghost">移除背景图片</button>
+          </div>
+          <div id="chroma-options" hidden>
+            <label for="chroma-sort">色彩顺序</label>
+            <select id="chroma-sort">
+              <option value="hue">按色相 · 暖色到冷色</option>
+              <option value="light">按明度 · 深到浅</option>
+              <option value="original">保留榜单顺序</option>
+            </select>
+            <div id="chroma-strip" aria-hidden="true"></div>
+            <p class="hint" id="chroma-status" role="status"></p>
+            <button type="button" id="chroma-retry" hidden>重新取色</button>
+          </div>
           <div id="gallery-options" hidden><span class="season-label">画廊版式</span><div id="gallery-variant-choices" class="season-choices variant-choices" role="group" aria-label="封面画廊版式"></div></div>
           <div id="gallery-spacing">
             <label for="gallery-margin">画布留白 <output id="margin-value"></output></label>
@@ -226,6 +278,11 @@
           <select id="export-art"><option value="covers">按排版显示封面</option><option value="text">纯文字 · 保留主题</option></select>
           <button id="export-button" class="export-button primary" type="button">导出图片 ↓</button>
           <p class="hint">高清导出建议使用桌面版 Chrome。手机上建议先选 3200 px。</p>
+          <div id="motion-options" hidden>
+            <h3 class="group-label">特刊动态封面</h3>
+            <button id="motion-export" type="button" class="export-button">导出封面短视频 ↓</button>
+            <p class="hint" id="motion-hint">4 秒循环 · 无声 · 长边 1600 px。始终使用特刊首页，录制时请保持此页可见。</p>
+          </div>
           <div id="export-downloads"></div>
 
           <h3 class="group-label">工程与备份</h3>
@@ -279,6 +336,24 @@
   <section id="status" class="status" hidden role="status" aria-live="polite"><span id="status-text"></span><button id="status-close" type="button" aria-label="关闭提示">×</button></section>
   <div id="undo-bar" role="status" class="undo-bar" hidden><span id="undo-message"></span><button id="undo-delete" type="button">撤销</button></div>
 
+  <dialog id="headline-dialog" class="dialog" aria-labelledby="headline-label">
+    <form class="dialog-section dialog__body">
+      <div class="form-row">
+        <h2 id="headline-label">封面大标题</h2>
+        <button type="button" id="headline-default" class="ghost">恢复默认</button>
+      </div>
+      <div id="headline-preview" aria-hidden="true"></div>
+      <label for="headline-text">标题文字</label>
+      <textarea id="headline-text" maxlength="96" rows="4" required></textarea>
+      <p class="hint" id="headline-hint"></p>
+      <label for="headline-time">时间范围</label>
+      <input id="headline-time" type="text" maxlength="32" placeholder="如 2026 夏季、近十年、2000 至今">
+      <div class="form-row">
+        <button id="headline-cancel" type="button" class="ghost">取消</button>
+        <button type="submit" class="primary">应用</button>
+      </div>
+    </form>
+  </dialog>
   <dialog id="cover-warning" class="dialog" aria-labelledby="cover-warning-title">
     <form method="dialog">
       <div class="dialog__head"><h2 id="cover-warning-title"></h2></div>
@@ -341,17 +416,20 @@
   <script src="assets.js"></script>
   <script>window.ANNUAL_PLAYLIST_ANALYTICS_TOKEN = '9af46092addc4ee9a75877b8e319dee3';</script>
   <script src="analytics.js"></script>
-  <script src="themes.js"></script>
+  <script src="themes.js?v=studio-06"></script>
   <script src="albums.js"></script>
   <script src="sorting.js"></script>
-  <script src="layout.js"></script>
-  <script src="poster.js"></script>
-  <script src="view.js"></script>
-  <script src="design.js"></script>
+  <script src="layout.js?v=studio-06"></script>
+  <script src="issue.js?v=studio-06"></script>
+  <script src="chroma.js?v=studio-06"></script>
+  <script src="poster.js?v=studio-06"></script>
+  <script src="view.js?v=studio-06"></script>
+  <script src="design.js?v=studio-06"></script>
   <script src="app.js"></script>
-  <script src="export.js?v=canvas-covers-1"></script>
+  <script src="motion.js?v=studio-06"></script>
+  <script src="export.js?v=studio-06"></script>
   <script src="text-export.js"></script>
-  <script src="project.js"></script>
+  <script src="project.js?v=studio-06"></script>
   <script src="manual.js"></script>
 </body>
 </html>

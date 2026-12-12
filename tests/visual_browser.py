@@ -62,12 +62,23 @@ with sync_playwright() as pw:
         page.goto('http://127.0.0.1:8000')
         page.wait_for_selector('.poster-item')
         page.evaluate("document.getElementById('welcome').hidden=true")
-        for name in ['editorial','gallery','spring','summer','autumn','winter','vinyl','swiss']:
+        for name in ['basic','chroma','editorial','gallery','spring','summer','autumn','winter','vinyl','swiss','annual']:
             page.locator('#tab-theme').click()
             theme='seasonal' if name in ['spring','summer','autumn','winter'] else name
             page.locator(f'[data-theme="{theme}"]').click()
+            if theme=='chroma': page.wait_for_function('!CoverColors.busy')
             if theme=='seasonal':page.locator(f'[data-season="{name}"]').click()
             compare(page,engine,name,1600)
             compare(page,engine,name,3200)
             if name in ('editorial','gallery'):
                 compare(page,engine,name,3200,'jpeg')
+        for ratio in ['square','wide']:
+            page.click('#tab-layout')
+            page.select_option('#poster-ratio',ratio)
+            compare(page,engine,'annual-'+ratio,3200)
+        page.click('#tab-theme')
+        page.click('[data-issue-theme="02"]')
+        for ratio in ['wide','square','portrait']:
+            page.click('#tab-layout')
+            page.select_option('#poster-ratio',ratio)
+            compare(page,engine,'annual-tape-'+ratio,3200)

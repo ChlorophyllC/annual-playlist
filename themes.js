@@ -3,11 +3,14 @@
 
 // Theme definitions for the theme picker UI
 const PLAYLIST_THEMES = [
+  {id: 'basic', name: '基础款', caption: '极简拼贴'},
+  {id: 'chroma', name: '色谱', caption: '取色与弥散'},
   {id: 'gallery', name: '封面画廊', caption: '经典画廊风格'},
   {id: 'editorial', name: '出版物', caption: '杂志编辑风格'},
   {id: 'seasonal', name: '季节主题', caption: '春夏秋冬'},
   {id: 'vinyl', name: '黑胶目录', caption: '唱片店精选'},
-  {id: 'swiss', name: '瑞士网格', caption: '国际主义排版'}
+  {id: 'swiss', name: '瑞士网格', caption: '国际主义排版'},
+  {id: 'annual', name: 'Kitschfork', caption: '年度乐评特刊'}
 ];
 
 // Seasons shown under the seasonal theme picker, in display order.
@@ -15,6 +18,13 @@ const PLAYLIST_SEASONS = ['spring', 'summer', 'autumn', 'winter'];
 
 // Detailed theme configurations including decorations
 const THEMES = {
+  basic: {name:'基础款', kicker:'', decorations:[]},
+  chroma: {name:'色谱', kicker:'', decorations:[]},
+  annual: {
+    name: '年度特刊',
+    kicker: 'THE YEAR IN MUSIC',
+    decorations: []
+  },
   gallery: {
     name: '封面画廊',
     kicker: 'A GALLERY OF SOUND',
@@ -88,115 +98,35 @@ const THEMES = {
   },
 
   summer: {
-    name: '盛夏唱片',
-    kicker: 'SOUNDS LIKE SUMMER',
-    description: '晴空蓝调，晾在绳上的唱片',
-    background: null,
-    foreground: null,
-    artwork: {
-      layers: [
-        {className: 'summer-line', parent: 'card'},
-        {className: 'summer-pin summer-pin--left', parent: 'frame'},
-        {className: 'summer-pin summer-pin--right', parent: 'frame'}
-      ]
-    },
-
+    name: '海边来信',
+    kicker: 'POSTCARD FROM THE SEA',
+    description: '海蓝信纸、灯塔邮票与航空邮戳',
+    artwork: {rankInCaption: true},
     decorations: [
-      // Hand-drawn sun, as in the doodled summer poster reference.
-      {
-        type: 'svg',
-        position: 'top-right',
-        svg: `<svg viewBox="0 0 120 120" style="position:absolute;right:3.5%;top:4%;width:13%" aria-hidden="true">
-          <g stroke="#ffd23f" stroke-width="5" stroke-linecap="round" fill="none">
-            <path d="M60 8v14M60 98v14M8 60h14M98 60h14M23 23l10 10M87 87l10 10M97 23L87 33M33 87L23 97"/>
-          </g>
-          <circle cx="60" cy="60" r="25" fill="#ffd23f"/>
-        </svg>`
-      },
-      // Airplane contrail, kept clear of the title block.
-      {
-        type: 'svg',
-        position: 'sky',
-        svg: `<svg viewBox="0 0 400 100" preserveAspectRatio="none" style="position:absolute;left:44%;top:2%;width:36%;height:6%" aria-hidden="true">
-          <path d="M0 96 L392 6" stroke="#fff" stroke-width="1.6" stroke-linecap="round" opacity=".85" vector-effect="non-scaling-stroke"/>
-        </svg>`
-      },
-      // Clouds: a small one under the contrail, a larger one drifting past the sun.
-      {
-        type: 'svg',
-        position: 'sky',
-        svg: `<svg viewBox="0 0 200 70" style="position:absolute;right:20%;top:2.5%;width:17%;opacity:.8" aria-hidden="true">
-          <g fill="#fff"><ellipse cx="70" cy="46" rx="60" ry="18"/><ellipse cx="104" cy="30" rx="34" ry="24"/><ellipse cx="146" cy="46" rx="40" ry="16"/></g>
-        </svg>
-        <svg viewBox="0 0 200 70" style="position:absolute;right:4%;top:8%;width:20%;opacity:.95" aria-hidden="true">
-          <g fill="#fff"><ellipse cx="60" cy="46" rx="56" ry="20"/><ellipse cx="92" cy="30" rx="36" ry="26"/><ellipse cx="132" cy="44" rx="44" ry="20"/><ellipse cx="44" cy="36" rx="26" ry="18"/></g>
-        </svg>`
-      }
+      {type: 'image', src: 'materials/summer-post.svg'}
     ],
-    availableFilters: ['vibrant', 'cool']
+    availableFilters: ['cool', 'clarity']
   },
 
   autumn: {
-    name: '秋日唱片',
-    kicker: 'THE SEASON OF SLOW LISTENING',
-    description: '枫叶红棕色，沉稳复古',
-    background: '#fdf9f4',
-    foreground: '#2a2a2a',
-
+    name: '秋日暗房',
+    kicker: 'AUTUMN  /  CONTACT SHEET',
+    description: '枫叶、交替的底片和边缘漏光',
+    artwork: {rankInCaption: true, filmRows: true},
     decorations: [
-      {
-        type: 'svg',
-        position: 'border',
-        svg: `<svg width="100%" height="100%" style="position:absolute;inset:0;pointer-events:none">
-          <rect x="1.8%" y="1.8%" width="96.4%" height="96.4%" fill="none" stroke="#b55336" stroke-width="1.5" opacity="0.4"/>
-        </svg>`
-      },
-      {
-        type: 'svg',
-        position: 'top-right',
-        svg: `<svg width="150" height="200" style="position:absolute;top:10%;right:8%;opacity:0.85;transform:rotate(16deg)">
-          <path d="M 0,-27.5 L 6,-9 L 22.5,-15 L 16,4 L 35,12.5 L 16,20 L 22.5,37.5 L 6,27.5 L 0,47.5 L -6,27.5 L -22.5,37.5 L -16,20 L -35,12.5 L -16,4 L -22.5,-15 L -6,-9 Z"
-                fill="#b55336d9" transform="translate(75,100) scale(0.8)"/>
-        </svg>`
-      }
+      {type: 'image', src: 'materials/autumn-maple.png'}
     ],
-    availableFilters: ['vintage', 'warm', 'sepia']
+    availableFilters: ['vintage', 'grain']
   },
 
   winter: {
-    name: '冬夜蓝调',
-    kicker: 'A QUIET ARCHIVE OF SOUND',
-    description: '冷色调，简洁几何',
-    background: '#f8fbfc',
-    foreground: '#2a2a2a',
-
+    name: '冬夜星图',
+    kicker: 'WINTER NIGHT  /  STAR ATLAS',
+    description: '月相、星座与雪山下的松林',
+    artwork: {rankInCaption: true},
     decorations: [
-      {
-        type: 'pattern',
-        position: 'background',
-        pattern: 'grid',
-        svg: `<svg width="100%" height="100%" style="position:absolute;inset:0;pointer-events:none" xmlns="http://www.w3.org/2000/svg">
-          <defs>
-            <pattern id="winter-grid" width="80" height="80" patternUnits="userSpaceOnUse">
-              <path d="M 80 0 L 0 0 0 80" fill="none" stroke="#6ca9b8" stroke-width="0.8" opacity="0.2"/>
-            </pattern>
-          </defs>
-          <rect width="100%" height="100%" fill="url(#winter-grid)"/>
-        </svg>`
-      },
-      {
-        type: 'text',
-        position: 'top-right',
-        content: '*  ·  *  ·  *',
-        style: {
-          fontSize: '0.9rem',
-          color: '#28748faa',
-          fontFamily: 'serif',
-          position: 'absolute',
-          right: '15%',
-          top: '4rem'
-        }
-      }
+      {type: 'image', src: 'materials/winter-sky.svg', style: {top: 0, right: 0, width: 'var(--sky-width)'}},
+      {type: 'image', src: 'materials/winter-pines.svg', style: {bottom: 0, left: 0, width: '100%', height: 'var(--ridge-height)'}}
     ],
     availableFilters: ['cool', 'clarity']
   }

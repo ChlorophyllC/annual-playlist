@@ -54,6 +54,13 @@
     if(d.theme !== 'seasonal' && ['spring','summer','autumn','winter'].includes(d.theme)){d.season=d.theme;d.theme='seasonal';}
     d.themeOptions=d.themeOptions&&typeof d.themeOptions==='object'?d.themeOptions:{};d.customElements=Array.isArray(d.customElements)?d.customElements.filter(item=>item&&['image','text'].includes(item.kind)&&typeof item.x==='number'&&typeof item.y==='number').slice(0,30):[];
     d.coverMode=['square','fill'].includes(d.coverMode)?d.coverMode:'square';d.art=d.art==='text'?'text':'covers';normalizePosterLayout(d);d.editorialBg=/^#[0-9a-f]{6}$/i.test(d.editorialBg)?d.editorialBg:'#ddf23b';d.editorialAccent=/^#[0-9a-f]{6}$/i.test(d.editorialAccent)?d.editorialAccent:'#da2578';d.textEdits=d.textEdits&&typeof d.textEdits==='object'?d.textEdits:{};d.orders=d.orders&&typeof d.orders==='object'?d.orders:{};for(const order of Object.values(d.orders))if(!Array.isArray(order))throw new Error('排序记录无效');
+    if (d.issueLogo && !/^data:image\/(png|jpeg|webp);base64,[a-z0-9+/=]+$/i.test(d.issueLogo)) throw new Error('刊标图片格式无效');
+    if (clean.playlist.basicBackground && !/^data:image\/(png|jpeg|webp);base64,[a-z0-9+/=]+$/i.test(clean.playlist.basicBackground)) throw new Error('背景图片格式无效');
+    if (!/^#[0-9a-f]{6}$/i.test(d.basicColor)) delete d.basicColor;
+    if (!(Number.isFinite(d.basicOpacity) && d.basicOpacity>=0 && d.basicOpacity<=100)) delete d.basicOpacity;
+    if (!['hue','light','original'].includes(d.chromaSort)) delete d.chromaSort;
+    d.issueFixed = d.issueFixed === true;
+    d.issueName = typeof d.issueName === 'string' ? d.issueName.slice(0,28) : '';
     return clean;
   }
   button.addEventListener('click',async()=>{
@@ -70,6 +77,8 @@
       };
       for(const item of payload.playlist.items)saveImage(item.album,'cover','sourceCover');
       for(const cover of Object.values(payload.playlist.coverOverrides||{}))saveImage(cover,'data','source');
+      saveImage(payload.design,'issueLogo');
+      saveImage(payload.playlist,'basicBackground');
       payload.assetCount=assetCount;
       files.unshift(['project.json',JSON.stringify(payload)]);
       const blob=zipStore(files);if(downloadUrl)URL.revokeObjectURL(downloadUrl);downloadUrl=URL.createObjectURL(blob);
@@ -92,6 +101,8 @@
         };
         for(const item of payload.playlist?.items||[])if(item.album)item.album.cover=restoreImage(item.album.cover);
         for(const cover of Object.values(payload.playlist?.coverOverrides||{}))cover.data=restoreImage(cover.data);
+        if (payload.playlist?.basicBackground) payload.playlist.basicBackground=restoreImage(payload.playlist.basicBackground);
+        if (payload.design?.issueLogo) payload.design.issueLogo=restoreImage(payload.design.issueLogo);
         await window.loadProjectState(validate(payload));showStatus(`工程已恢复，${payload.assetCount||0} 张自定义图片已载入；在线封面按原链接加载。`);
       } else throw new Error('请导入当前版本的工程 ZIP 文件');
     }catch(error){showStatus(`导入失败：${error.message}`,true);}finally{input.value='';input.disabled=false;clearBusy(importLabel);}

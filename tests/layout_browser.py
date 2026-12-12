@@ -54,6 +54,8 @@ with sync_playwright() as pw:
         page.route('**/api/cover?*',cover)
         page.goto('http://127.0.0.1:8000')
         page.click('#welcome-demo')
+        page.click('#tab-theme')
+        page.click('[data-theme=gallery]')
         page.click('#tab-layout')
         select(page,'poster-info','list')
         select(page,'poster-per-page','all')
@@ -82,8 +84,30 @@ with sync_playwright() as pw:
         page.uncheck('#poster-ranks')
         assert page.locator('.directory-rank,.poster-rank').count()==0
         select(page,'poster-per-page','25')
+        def sheet_geometry():
+            return page.evaluate("""() => ['.poster-grid','.poster-cover','.directory-line'].map(s=>{
+              const node=document.querySelector(s), b=node.getBoundingClientRect();
+              return [b.x,b.y,b.width,b.height,getComputedStyle(node).fontSize];
+            })""")
+        first_sheet = sheet_geometry()
         page.click('#page-next')
         check_geometry(page,14,True)
+        assert sheet_geometry() == first_sheet
+        assert page.evaluate("""() => {
+          for(const ratio of ['portrait','square','wide']) {
+            for(const infoMode of ['list','none','caption']) {
+              for(const gridMode of ['even','featured']) {
+                const state = {theme:'basic', ratio, infoMode, gridMode, perPage:64, gridGap:'auto'};
+                const layout = (n,p)=>JSON.stringify(posterLayout(state,n,p));
+                if(layout(65,1)!==layout(65,0) || layout(65,1)!==layout(64,0)) return false;
+                if(infoMode!=='caption' && posterLayout(state,1).columns!==1) return false;
+              }
+            }
+          }
+          const {snapshots} = captureChartPages(true);
+          return snapshots.length===2 && snapshots[1].poster.querySelectorAll('.poster-item').length===14 &&
+            ['columns','rows','gridShare','listRows','listColumns'].every(k=>snapshots[0].layout[k]===snapshots[1].layout[k]);
+        }""")
         page.check('#poster-ranks')
         assert page.locator('.directory-rank').first.inner_text() == '26'
         page.click('#tab-chart')
@@ -114,9 +138,11 @@ with sync_playwright() as pw:
           state.playlist.items=Array.from({length:100},(_,i)=>({...tracks[i%tracks.length], position:i}));
           await loadProjectState(state);
         }""")
-        for theme in ['vinyl','swiss','editorial','seasonal','gallery']:
+        for name in ['vinyl','swiss','editorial','seasonal:spring','seasonal:summer','seasonal:autumn','seasonal:winter','gallery']:
+            theme, _, season = name.partition(':')
             page.click('#tab-theme')
             page.click('[data-theme="'+theme+'"]')
+            if season: page.click(f'[data-season="{season}"]')
             page.click('#tab-layout')
             for ratio in ['wide','square','portrait']:
                 select(page,'poster-ratio',ratio)
@@ -149,3 +175,54 @@ with sync_playwright() as pw:
         assert page.input_value('#poster-info')=='list'
         check_geometry(page,100,True)
         print('PASS',engine,'layout, rank, list, album, pagination, rating, project',flush=True)
+        page.click('#tab-layout')
+        select(page,'poster-info','none')
+        select(page,'poster-per-page','64')
+        assert page.input_value('#gallery-margin')=='4.5'
+        assert page.locator('.poster-cover').count()==64
+        assert page.evaluate("""() => {
+          const grid=document.querySelector('.poster-grid');
+          const {width,height}=grid.getBoundingClientRect();
+          const gap=parseFloat(getComputedStyle(grid).columnGap);
+          return Math.abs(width-height)<1 && Math.abs(gap-8.19)<.1;
+        }""")
+        select(page,'poster-gap','0')
+        assert page.locator('.poster-grid').evaluate("e=>getComputedStyle(e).gap")=='0px'
+        page.evaluate("""() => {
+          const field=document.querySelector('#gallery-margin');
+          field.value=6;
+          field.dispatchEvent(new Event('input'));
+        }""")
+        select(page,'poster-info','list')
+        select(page,'poster-info','none')
+        assert page.input_value('#gallery-margin')=='6'
+        print('PASS',engine,'64-cover gutters, seamless grid, manual margins',flush=True)
+
+        page.click('#tab-theme')
+        page.click('[data-theme=seasonal]')
+        page.click('[data-season=autumn]')
+        page.click('#tab-layout')
+        select(page,'poster-info','caption')
+        select(page,'poster-per-page','16')
+        assert page.locator('.film-strip').count()==0  # seamless
+        select(page,'poster-gap','auto')
+        for ratio in ['wide','square','portrait']:
+            select(page,'poster-ratio',ratio)
+            assert page.evaluate('''() => {
+              const strips = [...document.querySelectorAll('.film-strip')];
+              const rows = new Set([...document.querySelectorAll('.poster-item')]
+                .map(el => el.getBoundingClientRect().top));
+              return strips.length === rows.size && strips.length >= 2 && strips.every((el,i) => {
+                const box = el.getBoundingClientRect();
+                return rows.has(box.top) && box.height > 0 &&
+                  getComputedStyle(el).getPropertyValue('--edge').trim() === (i%2 ? '100%' : '0%') &&
+                  (!i || strips[i-1].getBoundingClientRect().bottom < box.top);
+              });
+            }'''), ratio
+        for _ in range(6):
+            page.click('#page-next')
+        assert page.locator('.poster-item').count()==4
+        assert page.locator('.film-strip').count()==1
+        select(page,'poster-info','list')
+        assert page.locator('.film-strip').count()==0
+        print('PASS',engine,'seasonal lists and alternating film strips, including partial page',flush=True)
