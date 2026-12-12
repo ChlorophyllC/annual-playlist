@@ -71,19 +71,6 @@
 .poster-text-only.ratio--wide .poster-song{font-size:1.15cqw}
 .poster-text-only.ratio--wide .poster-artist{font-size:.9cqw}
 .poster-text-only.ratio--wide .poster-rank{font-size:1.2cqw}
-.poster--autumn{--paper:#f2e4ce;--ink:#4c3027;--accent:#b55336}
-.poster--autumn .poster-title{font-family:Georgia,'Songti SC',serif;font-weight:600;color:var(--accent)}
-.poster--autumn .poster-kicker{border-top:1px solid var(--accent);letter-spacing:.15em}
-.poster--autumn .poster-cover{background:#d4b18b}
-.poster--autumn .poster-rank{background:var(--accent);color:var(--paper);border-radius:0}
-.poster--autumn .poster-footer{border-top:1px solid var(--accent);color:var(--accent)}
-.poster--autumn .poster-subtitle{font-weight:700}
-.poster--winter{--paper:#e8f2f4;--ink:#203b55;--accent:#28748f}
-.poster--winter .poster-title{font-family:Georgia,'Songti SC',serif;font-weight:400;color:var(--accent)}
-.poster--winter .poster-kicker{border-top:1px solid #6ca9b8;letter-spacing:.2em;color:#28748f}
-.poster--winter .poster-cover{background:#c5dce2}
-.poster--winter .poster-rank{background:#203b55;color:#e8f2f4;border-radius:0 0 8px 0}
-.poster--winter .poster-footer{border-top:1px solid #6ca9b8;color:#28748f}
 .poster .custom-poster-element{position:absolute;display:block;z-index:10;pointer-events:auto;object-fit:contain;max-width:70%;max-height:70%;min-width:8cqw;min-height:4cqw;opacity:1;visibility:visible;filter:drop-shadow(0 5px 8px #24201418);cursor:move;touch-action:none;transform-origin:center}
 .poster .custom-poster-element.is-selected{outline:2px dashed var(--accent);outline-offset:4px}
 .custom-poster-text{font-size:3cqw;font-weight:700;line-height:1.1;white-space:pre-wrap;overflow-wrap:anywhere;padding:.4cqw;min-width:8cqw;color:var(--ink);background:#ffffff22}
@@ -93,10 +80,6 @@
 .poster--spring .poster-grid,.poster--spring .poster-head,.poster--spring .poster-footer,.poster--summer .poster-grid,.poster--summer .poster-head,.poster--summer .poster-footer,.poster--autumn .poster-grid,.poster--autumn .poster-head,.poster--autumn .poster-footer,.poster--winter .poster-grid,.poster--winter .poster-head,.poster--winter .poster-footer,.poster--editorial .poster-grid,.poster--editorial .poster-head,.poster--editorial .poster-footer{position:relative;z-index:1}
 .poster-decorations{position:absolute;inset:0;z-index:0;pointer-events:none;overflow:hidden}
 .theme-decoration{position:absolute;display:block}
-.theme-decoration--autumn-border{inset:1.8cqw;border:1px solid #b5533666}
-.theme-decoration--autumn-leaf{right:6cqw;top:8cqw;width:7cqw;height:8cqw;background:var(--accent);clip-path:polygon(50% 0,61% 23%,85% 12%,77% 38%,100% 49%,77% 58%,86% 84%,60% 75%,50% 100%,40% 75%,14% 86%,23% 59%,0 49%,23% 39%,14% 13%,39% 23%);opacity:.82;transform:rotate(16deg)}
-.theme-decoration--winter-border{inset:2.2cqw;border:1px solid #6ca9b844}
-.theme-decoration--winter-snow{right:5cqw;top:4cqw;width:2.2cqw;height:2.2cqw;background:var(--accent);clip-path:polygon(45% 0,55% 0,55% 40%,100% 20%,100% 30%,60% 50%,100% 70%,100% 80%,55% 60%,55% 100%,45% 100%,45% 60%,0 80%,0 70%,40% 50%,0 30%,0 20%,45% 40%);box-shadow:-8cqw 2cqw 0 var(--accent),-15cqw 0 0 var(--accent);opacity:.55}
 .theme-decoration--editorial-grain{inset:0;opacity:.09;background-image:url("data:image/svg+xml,%3Csvg viewBox='0 0 180 180' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Cpath fill='%23000' filter='url(%23n)' opacity='.5' d='M0 0h180v180H0z'/%3E%3C/svg%3E")}
 .poster-cover{isolation:isolate}
 .poster-rating{position:absolute;right:2%;bottom:2%;z-index:2;display:inline-flex;align-items:center;justify-content:center;min-height:calc(var(--rating-unit)*1.55);background:#201d1bdb;color:#ffd46b;border:1px solid #ffffff70;border-radius:999px;padding:calc(var(--rating-unit)*.16) calc(var(--rating-unit)*.35);font:700 calc(var(--rating-unit)*1.12)/1 system-ui,sans-serif;letter-spacing:0;max-width:72%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex-shrink:0}
@@ -109,97 +92,133 @@
 .poster-rating--text{right:1%;bottom:1%;font-size:calc(var(--rating-unit)*1.08);line-height:1;padding:calc(var(--rating-unit)*.12) calc(var(--rating-unit)*.3)}
 .poster-rating--text .rating-star{flex-basis:var(--rating-unit);width:var(--rating-unit);height:var(--rating-unit)}
 .poster-text-only .poster-item{position:relative}
-.poster--summer{
-  --paper:#f4f9fd;
-  --ink:#1b4f8a;
-  --accent:#2f7fd6;
-  --sky:#5aa7ea;
-  --sun:#ffd23f;
+/* 季节页眉给右侧的邮戳、枫叶和月相留出固定空间。 */
+:is(.poster--summer,.poster--autumn,.poster--winter) {
+  padding:4.5cqw;
+  --art-width:34cqw;
+}
+:is(.poster--summer,.poster--autumn,.poster--winter) .theme-decoration { pointer-events:none; }
+:is(.poster--summer,.poster--autumn,.poster--winter) .poster-head {
+  padding-right:var(--art-width); min-height:14.5cqw;
+}
+:is(.poster--summer,.poster--autumn,.poster--winter) :is(.poster-kicker,.poster-subtitle,.poster-footer) {
+  font-family:'Courier New',monospace; line-height:1.4;
+}
+:is(.poster--summer,.poster--autumn,.poster--winter) .poster-kicker {
+  padding:0; border:0; color:var(--accent); font-size:1.25cqw;
+}
+:is(.poster--summer,.poster--autumn,.poster--winter) .poster-title {
+  font-size:8.8cqw; margin:1cqw 0 1.2cqw; line-height:1;
+}
+:is(.poster--summer,.poster--autumn,.poster--winter) .poster-footer { font-weight:600; border-width:.1cqw; }
+:is(.poster--summer,.poster--autumn,.poster--winter).ratio--wide {
+  padding:2.5cqw 3.5cqw; --art-width:19cqw;
+}
+:is(.poster--summer,.poster--autumn,.poster--winter).ratio--wide .poster-head { min-height:7.3cqw; }
+:is(.poster--summer,.poster--autumn,.poster--winter).ratio--wide .poster-title { font-size:4.6cqw; margin:.35cqw 0 .5cqw; }
+:is(.poster--summer,.poster--autumn,.poster--winter).ratio--wide .poster-kicker { font-size:.8cqw; }
+:is(.poster--summer,.poster--autumn,.poster--winter) .poster-caption .poster-rank { font-family:'Courier New',monospace; }
+
+:is(.poster--summer,.poster--autumn,.poster--winter).poster-text-only .poster-item { grid-template-columns:1fr; }
+:is(.poster--summer,.poster--autumn,.poster--winter).poster-text-only .poster-cover-slot { display:none; }
+:is(.poster--summer,.poster--autumn,.poster--winter).poster-text-only .poster-caption {
+  display:grid; grid-template-columns:3.5cqw minmax(0,1fr); align-items:center;
+}
+
+/* 海边来信 */
+.poster--summer {
+  --paper:#a4e2fa; --ink:#073d63; --accent:#b83928;
+  background:linear-gradient(158deg,#65c4ee,#adebfc 44%,#76cbe9);
+  padding:5.2cqw;
+}
+.poster--summer::before,.poster--summer::after {
+  content:""; pointer-events:none; position:absolute; inset:1.45cqw; border:.88cqw solid transparent;
+  border-image:repeating-linear-gradient(-49deg,#d8452b 0 2.3cqw,#effcff 2.3cqw 3.5cqw,#11639a 3.5cqw 5.8cqw,#effcff 5.8cqw 7cqw) 10;
+}
+.poster--summer::after { inset:3.25cqw; border:.1cqw solid #14558780; }
+.poster--summer .theme-decoration { top:3.45cqw; right:4cqw; width:var(--art-width); }
+.poster--summer .poster-title { font-family:'Times New Roman','Songti SC',serif; font-weight:bold; font-style:italic; }
+.poster--summer .poster-kicker { color:var(--ink); }
+.poster--summer:not(.poster-mosaic,.poster-text-only,.dense-captions,.no-gaps) .poster-item {
+  background:#f7fcff; padding:.74cqw; box-shadow:0 .23cqw .56cqw #08436638;
+}
+.poster--summer .poster-caption .poster-song { font-family:Georgia,'Songti SC',serif; }
+.poster--summer .poster-caption .poster-artist { opacity:.78; }
+.poster--summer:not(.dense-captions,.poster-text-only) .poster-caption .poster-rank[contenteditable] {
+  border:.09cqw solid; align-self:center; padding:.18cqw;
+}
+.poster--summer.ratio--wide { padding:3.45cqw 4cqw; }
+.poster--summer.ratio--wide::before { inset:.85cqw; border-width:.6cqw; }
+.poster--summer.ratio--wide::after { inset:2cqw; }
+.poster--summer.ratio--wide .theme-decoration { top:2.55cqw; }
+
+/* 秋日暗房。胶片与划痕在相片下层，避免影响封面本身。 */
+.poster--autumn {
+  --paper:#f1ddbe; --ink:#432317; --accent:#923c1a;
+  background:radial-gradient(ellipse at 36% 38%,#fff1d6,var(--paper) 68%,#e5c6a0);
+}
+.poster--autumn .theme-decoration {
+  width:var(--art-width); right:3.5cqw; top:2.65cqw;
+  filter:drop-shadow(.14cqw .34cqw .28cqw #54200545);
+}
+.poster--autumn.ratio--wide .theme-decoration { top:1.4cqw; }
+.poster--autumn .poster-title { font-weight:bold; font-style:italic; }
+.film-grid {
+  --perforation:1cqw; --film-pad:1.9cqw;
+  gap:1cqw 1.25cqw; color:#fff3db;
+}
+.ratio--wide .film-grid { --perforation:.56cqw; --film-pad:1.2cqw; }
+.film-strip {
+  position:absolute; grid-column:1 / -1; inset:0; pointer-events:none;
+  --base:#241916; --edge:0%; --scratch:6%; --tilt:91deg;
   background:
-    linear-gradient(180deg, var(--sky) 0%, #8cc4f2 17%, #cfe6f9 30%, var(--paper) 40%);
+    linear-gradient(var(--tilt),transparent var(--scratch),#ffc89d60 calc(var(--scratch) + .05cqw),transparent calc(var(--scratch) + .11cqw)),
+    radial-gradient(ellipse 11% 79% at var(--edge) 22%,#ffbe6cad,#f74a157a 28%,transparent 92%),
+    radial-gradient(ellipse 5% 98% at var(--edge) 77%,#ef531750,transparent),
+    var(--base);
+  box-shadow:0 .25cqw .45cqw #5d321638;
 }
-.poster--summer .poster-head{position:relative;z-index:1;margin-bottom:3.4cqw;color:#fff}
-.poster--summer .poster-kicker{border:0;padding:0;letter-spacing:.24em;color:#fff}
-.poster--summer .poster-title{
-  font-family:'Arial Rounded MT Bold','Hiragino Maru Gothic ProN','Yuanti SC','PingFang SC',system-ui,sans-serif;
-  font-weight:800;
-  letter-spacing:-.02em;
-  color:#fff;
-  text-decoration:underline wavy var(--sun);
-  text-decoration-thickness:.35cqw;
-  text-underline-offset:1.4cqw;
-  text-shadow:0 .3cqw 1.2cqw #1b4f8a40;
+.film-strip:nth-child(even) {
+  --base:#321d15; --edge:100%; --scratch:96%; --tilt:89.5deg;
 }
-.poster--summer .poster-title{margin:1.2cqw 0 2.8cqw}
-.poster--summer .poster-subtitle{font-weight:700;letter-spacing:.08em;font-size:1.05cqw}
-.poster--summer .poster-grid{row-gap:2.4cqw}
-.poster--summer .poster-item{position:relative}
-.poster--summer .summer-line{
-  position:absolute;
-  z-index:0;
-  left:-1.2cqw;
-  right:-1.2cqw;
-  top:.7cqw;
-  height:.22cqw;
-  border-radius:1cqw;
-  background:#6b8fb4;
-  border-bottom:.08cqw solid #1b4f8a26;
+.film-strip::before {
+  content:""; position:absolute; inset:.4cqw 1.3cqw auto; height:calc(.72 * var(--perforation));
+  background:repeating-linear-gradient(90deg,#f1dcb8 0 var(--perforation),transparent var(--perforation) calc(1.85 * var(--perforation)));
 }
-.poster--summer .poster-cover-slot{place-items:start center;padding-top:1.4cqw}
-.poster--summer .poster-cover-slot>.poster-cover{
-  inset:1.4cqw 0 0;
-  overflow:visible;
-  background:#dbe9f6;
-  border:.55cqw solid #fff;
-  isolation:isolate;
-  transform-origin:50% 0;
-  transform:rotate(-1.4deg);
+.film-strip:nth-child(even)::before { left:1.8cqw; opacity:.87; }
+.film-grid .poster-item { z-index:1; padding:var(--film-pad) .68cqw calc(.38 * var(--film-pad)); }
+.film-grid .poster-cover { background:#190e09; }
+.film-grid .poster-artist { color:#f6dcbc; opacity:.84; }
+.poster--autumn .film-grid .poster-caption .poster-rank[contenteditable] { color:#ffc180; }
+.film-grid .poster-rank::before { content:"▸"; margin-right:.22cqw; }
+.film-grid .poster-item [contenteditable]:focus { background:#291b16; }
+.film-grid .poster-caption { margin-inline:.5cqw; }
+
+/* 冬夜星图 */
+.poster--winter {
+  --paper:#142844; --ink:#f9f7f0; --accent:#c4dffa;
+  --sky-width:53.75cqw; --ridge-height:12.6cqw;
+  background:linear-gradient(150deg,#081329,#162f54 38%,#132847 68%,#2d506a);
+  padding-bottom:2cqw;
 }
-.poster--summer.covers--square .poster-cover-slot>.poster-cover{
-  inset:auto;
-  position:relative;
-  width:min(100cqw,100cqh);
-  height:min(100cqw,100cqh);
+.poster--winter .poster-title { font-family:'Times New Roman','Songti SC',serif; letter-spacing:-.03em; }
+.poster--winter .poster-head { padding-right:44cqw; }
+.poster--winter .poster-cover { background:#0e1c30; }
+.poster--winter:not(.poster-mosaic,.poster-text-only,.dense-captions,.no-gaps) .poster-item {
+  padding:.44cqw; outline:.1cqw solid #b2d3ed66; background:linear-gradient(#e3f6ff20,transparent);
 }
-.poster--summer .poster-item:nth-child(2n) .poster-cover{transform:rotate(1.2deg)}
-.poster--summer .poster-item:nth-child(3n) .poster-cover{transform:rotate(-.4deg)}
-.poster--summer .poster-cover img:not(.theme-art){object-fit:cover}
-.poster--summer.covers--square .poster-cover img:not(.theme-art){object-fit:contain}
-.poster--summer .cover-placeholder{color:#8cb6de}
-.poster--summer .summer-pin{
-  position:absolute;
-  z-index:3;
-  top:-7%;
-  width:5.5%;
-  height:17%;
-  border-radius:1px;
-  background:linear-gradient(90deg,#d9b37c 0 46%,#b98a50 46% 54%,#e2c08e 54%);
-  border-bottom:1px solid #5a3d1b40;
+.poster--winter .poster-artist { opacity:.82; }
+.poster--winter .poster-caption .poster-song { font-family:Georgia,'Songti SC',serif; font-weight:400; }
+.poster--winter:not(.dense-captions,.poster-text-only) .poster-caption .poster-rank[contenteditable] {
+  font:italic 1.85cqw/1 'Times New Roman',serif;
 }
-.poster--summer .summer-pin--left{left:17%}
-.poster--summer .summer-pin--right{right:17%}
-.poster--summer .poster-rank{
-  z-index:2;
-  left:5%;
-  bottom:5%;
-  border-radius:999px;
-  background:var(--sun);
-  color:var(--ink);
-  padding:1% 5%;
+.poster--winter .poster-footer {
+  margin-top:calc(var(--ridge-height) - 3cqw); padding:0; border:0; text-shadow:0 1px 2px #162945;
 }
-.poster--summer .poster-caption{position:relative;z-index:1;padding-top:.8cqw}
-.poster--summer .poster-song{font-weight:800;color:var(--ink)}
-.poster--summer .poster-artist{color:#4f79a6}
-.poster--summer .poster-footer{border-top:.2cqw dashed #6b8fb4;color:var(--ink);font-weight:700}
-.poster--summer.poster-text-only .poster-grid{row-gap:.65cqw}
-.poster--summer.poster-text-only .poster-item .poster-cover{display:none!important}
-.poster--summer.poster-text-only .poster-item{grid-template-columns:1fr}
-.poster--summer.poster-text-only .poster-caption{display:grid;grid-template-columns:3.5cqw minmax(0,1fr);align-items:center;padding:0}
-.poster--summer.poster-text-only .poster-caption .poster-rank{grid-row:1 / span 2}
-.poster--summer.poster-text-only .poster-item{border-color:#6b8fb455}
-.poster--summer.poster-text-only .poster-rank{color:var(--accent);font-weight:800}
-.poster--summer.ratio--wide .poster-head{margin-bottom:2cqw}
-.poster--summer.ratio--wide .poster-title{margin-bottom:2cqw;text-underline-offset:1cqw;text-decoration-thickness:.25cqw}
+.poster--winter.ratio--wide { --sky-width:30cqw; --ridge-height:6.5cqw; padding-bottom:1cqw; }
+.poster--winter.ratio--wide .poster-head { padding-right:26cqw; }
+.poster--winter.ratio--wide .poster-footer { margin-top:5cqw; }
+
 
 /* 封面画廊 · 装裱版：封面像冲印出来的照片，序号回到说明行，页眉左右配平。
    封面在 .poster-cover-slot 内，这里的 cqw 以封面自身宽度为基准，投影随封面缩放。 */
@@ -317,15 +336,11 @@
   isolation:isolate;
 }
 .poster--spring .poster-cover-slot{flex:1 1 auto;min-height:0}
-/* Cast the card and sleeve shadows outside their edges only. */
-.poster--spring:not(.poster-text-only) .poster-item::before,
-.poster--summer:not(.poster-text-only) .poster-cover::before{
+/* Cast the card shadows outside their edges only. */
+.poster--spring:not(.poster-text-only) .poster-item::before{
   content:""; position:absolute; pointer-events:none; z-index:-1;
   left:0; right:0; top:100%; height:1.2cqw;
   background:linear-gradient(to bottom,#2b332722,transparent);
-}
-.poster--summer:not(.poster-text-only) .poster-cover::before{
-  top:calc(100% + .55cqw); background:linear-gradient(to bottom,#1b4f8a32,transparent);
 }
 .poster--spring:not(.poster-text-only) .poster-cover{
   overflow:visible;
@@ -497,11 +512,13 @@
 .vinyl-disc { height: min(96cqh,96cqw); transform:translateX(21%); }
 .covers--fill .vinyl-disc { right:0; }
 .poster--vinyl .poster-cover { outline: .28cqw solid #261d1460; }
+:is(.poster--summer,.poster--autumn,.poster--winter):not(.poster-text-only) .poster-caption,
 .poster--vinyl:not(.poster-text-only) .poster-caption,
 .poster--swiss:not(.poster-text-only) .poster-caption {
   display:grid; grid-template-columns:auto minmax(0,1fr); column-gap:.8cqw; align-content:start;
 }
 .poster--vinyl:not(.poster-text-only) .poster-caption { padding-top:.62cqw; }
+:is(.poster--summer,.poster--autumn,.poster--winter) .poster-caption .poster-rank[contenteditable],
 .poster--vinyl .poster-caption .poster-rank[contenteditable],
 .poster--swiss .poster-caption .poster-rank[contenteditable] {
   grid-row:1 / span 2; position:static; background:none; color:var(--accent); padding:0;
@@ -544,7 +561,7 @@
   display:flex; position:relative; z-index:1; flex:1; min-height:0;
   container-type:size; align-items:center; justify-content:center;
 }
-.poster:is(.list-below,.list-right):not(.poster--gallery,.poster--spring) { padding:2.5cqw; }
+.poster:is(.list-below,.list-right):not(.poster--gallery,.poster--spring,.poster--summer,.poster--autumn,.poster--winter) { padding:2.5cqw; }
 .poster:is(.list-below,.list-right) .poster-head { margin-bottom:1.4cqw; }
 .poster.list-right.ratio--wide .poster-head { margin-bottom:1cqw; }
 .poster--spring:is(.list-below,.list-right) {
@@ -562,6 +579,17 @@
 .poster-mosaic .poster-sheet > .poster-grid {
   gap:calc(var(--tile) * var(--spacing));
 }
+/* Give a portrait cover wall a stronger heading without changing the
+   proportions of lists, captioned cards or the other themes. */
+.poster--framed.poster-mosaic.ratio--portrait:not(.list-below) .poster-title {
+  font-size:10cqw; margin-top:2.2cqw;
+}
+.poster--framed.poster-mosaic.ratio--portrait:not(.list-below) :is(.poster-kicker,.poster-subtitle) {
+  font-size:1.35cqw; padding-top:1.45cqw; border-top-width:.3cqw;
+}
+.poster--framed.poster-mosaic.ratio--portrait:not(.list-below) .poster-footer {
+  padding-top:1.65cqw; font-size:1.35cqw; border-top-width:.22cqw;
+}
 .list-right .poster-sheet > .poster-grid {
   --tile:min(calc(var(--grid-share) * 1cqw / var(--columns)),calc(100cqh / var(--rows)));
 }
@@ -578,7 +606,7 @@
 }
 .poster-mosaic .poster-sheet .poster-cover-slot::before,
 .poster-mosaic .poster-item::before, .poster-mosaic .poster-cover::before,
-.poster-mosaic :is(.theme-art-ornament,.summer-pin,.summer-line) { display:none; }
+.poster-mosaic .theme-art-ornament { display:none; }
 .poster-mosaic .poster-sheet .poster-cover .poster-rank {
   position:absolute; top:auto; bottom:0; left:0; z-index:3;
   font:700 13cqw/1.25 ui-monospace,monospace; background:var(--paper);
@@ -624,7 +652,6 @@
 .poster--editorial .directory-line .directory-rank {
   background:var(--accent); color:var(--paper); text-align:center; font-weight:900;
 }
-.poster--summer .directory-line .poster-artist { color:var(--ink); }
 
 /* Optional ranking and tiers never change the order used by the song library. */
 .poster .poster-item.featured-cover { grid-column:span 2; grid-row:span 2; }
@@ -649,3 +676,299 @@
 .poster.dense-captions .poster-grid .poster-caption .poster-artist { font-size:calc(1cqw * var(--caption-scale)); }
 .poster.dense-captions .poster-item { padding:0; }
 .poster.dense-captions .poster-rating { --rating-unit:8cqw; }
+
+/* 年度特刊 01 */
+.poster--annual {
+  --paper:#faf9f4; --ink:#171518; --accent:#f52d91; --lemon:#f5df43;
+  --display:'Times New Roman','Songti SC',serif;
+  --label:'Helvetica Neue',Arial,sans-serif;
+  font-family:var(--display);
+}
+.issue-mast,.issue-brand,.issue-ribbon { display:flex; align-items:center; justify-content:space-between; gap:1.2cqw; }
+.issue-mast,.poster--annual .poster-footer {
+  font:700 1.18cqw/1.2 var(--label); letter-spacing:.09em; white-space:pre;
+}
+.issue-mast { border-bottom:.23cqw solid; padding-bottom:1cqw; margin-bottom:1.25cqw; }
+.issue-brand { justify-content:start; gap:.65cqw; min-width:0; max-width:46%; }
+.issue-brand strong {
+  font:italic 900 4.3cqw/.98 var(--display); letter-spacing:-.075em;
+  padding-right:.4cqw; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;
+}
+.issue-mark {
+  display:block; width:3.5cqw; height:3.5cqw; flex:none; border-radius:50%;
+  background:radial-gradient(circle, var(--lemon) 0 9%,currentColor 10% 27%,transparent 28%),
+    repeating-conic-gradient(currentColor 0 12deg,transparent 12deg 20deg);
+}
+.issue-brand img { max-width:12cqw; height:4.2cqw; object-fit:contain; }
+.poster--annual .issue-mast [contenteditable]:not(:focus),
+.issue .issue-range:not(:focus),.issue .tape-count:not(:focus),.issue .poster-footer>span:last-child:not(:focus) {
+  white-space:pre; text-overflow:ellipsis; overflow:hidden;
+}
+.issue-mast .issue-number,.issue-mast .issue-section { max-width:36%; }
+.issue-mast .issue-number { text-align:right; }
+.issue .issue-range,.issue .poster-footer>span:last-child { max-width:45%; }
+.issue .tape-count { max-width:90%; }
+.poster--annual .issue-mast [contenteditable]:focus,.issue .tape-count:focus { color:var(--ink); }
+.issue .tape-count[contenteditable]:focus { position:absolute; }
+.issue [data-field^="issue:"]:empty:not(:focus)::before { content:"\00a0"; }
+.issue-number { font:700 1.3cqw/1 'Courier New',monospace; letter-spacing:.04em; }
+.poster--annual .poster-kicker { display:none; }
+.poster--annual .poster-title { font-weight:700; margin:.5cqw 0; }
+.poster--annual .poster-footer { border-width:.15cqw; align-items:center; margin-top:1.7cqw; }
+.poster--annual:not(.issue) .poster-head { border-bottom:.35cqw solid var(--accent); padding-bottom:1cqw; }
+.poster--annual:not(.issue) .poster-song { font-family:var(--display); }
+.poster--annual:not(.issue) .poster-subtitle { font:700 1cqw var(--label); }
+.poster--annual.ratio--wide .issue-mast { padding-bottom:.55cqw; margin-bottom:.65cqw; font-size:.82cqw; }
+.poster--annual.ratio--wide .issue-brand strong { font-size:2.65cqw; }
+.poster--annual.ratio--wide .issue-brand img { height:2.7cqw; }
+.ratio--wide .issue-mark { width:2.4cqw; height:2.4cqw; }
+.ratio--wide .issue-number { font-size:1cqw; }
+.poster--annual.ratio--wide { padding:2.1cqw 3cqw; }
+.poster--annual.ratio--wide .poster-footer { font-size:.8cqw; padding-top:.55cqw; margin-top:1cqw; }
+.issue .poster-title,.issue .poster-footer>span:first-of-type {
+  overflow:hidden; white-space:nowrap; text-overflow:ellipsis; min-width:0;
+}
+.issue .poster-footer { gap:1.5cqw; }
+.issue .poster-footer>span:last-child { flex:none; }
+.issue .poster-title { font-family:var(--display); font-size:5cqw; letter-spacing:-.05em; margin:0; }
+.issue .poster-head { margin-bottom:1.4cqw; }
+.issue-ribbon {
+  padding:.62cqw 1.15cqw; background:var(--lemon);
+  font:900 4.5cqw/.95 var(--label); letter-spacing:-.06em;
+}
+.issue-ribbon span { flex:none; }
+.issue.ratio--wide .issue-ribbon { font-size:2.7cqw; padding:.35cqw .8cqw; }
+.issue.ratio--wide .poster-title { font-size:2.8cqw; }
+.issue.ratio--wide .poster-head { margin-bottom:.8cqw; }
+.issue .poster-caption .poster-rank[contenteditable] {
+  position:static; display:block; background:none; text-align:left; padding:0; color:var(--ink);
+  font:900 3.5cqw/.95 var(--label); letter-spacing:-.07em; min-width:0;
+}
+.issue .poster-caption { height:auto; min-width:0; padding:0; }
+.issue .poster-song { font:700 2.8cqw/1.08 var(--display); letter-spacing:-.035em; }
+.issue .poster-artist { font:500 1.45cqw/1.26 var(--label); opacity:.8; }
+.issue-review { margin:.55em 0 0; font:400 1.6cqw/1.42 var(--display); overflow-wrap:anywhere; }
+.issue .poster-grid { gap:1.5cqw 2.5cqw; }
+.issue .poster-cover { background:#e6e5dc; }
+
+/* The title spans whole square cells. Spare space forms the printed margins. */
+.issue-front,.issue-lead .poster-cover-slot {
+  background:radial-gradient(circle,color-mix(in srgb, var(--issue-ink) 32%, transparent) .115cqw,transparent .15cqw) 0 0/1.55cqw 1.55cqw,var(--issue-bg);
+}
+.issue-front,.issue-ribbon { color:var(--issue-ink); }
+.issue-front .issue-brand strong { font-size:6.3cqw; }
+.issue-front .poster-head { margin-bottom:0; }
+.issue-front .poster-head,.issue-front .poster-footer { position:relative; }
+.issue-front .poster-footer { border-width:.22cqw; margin-top:1.2cqw; }
+.issue-front .poster-title { font-size:3.3cqw; max-width:46%; }
+.issue-front.ratio--wide .poster-title { font-size:1.9cqw; }
+.issue-front .poster-footer [contenteditable]:focus,.issue-ribbon [contenteditable]:focus { color:var(--ink); }
+.issue-stage { position:relative; flex:1; min-height:0; container-type:size; display:grid; place-items:center; }
+.issue-stage .poster-grid {
+  --gutter:.8cqw;
+  --pitch:min(calc((100cqw + var(--gutter)) / var(--columns)), calc((100cqh + var(--gutter)) / var(--rows)));
+  width:calc(var(--pitch) * var(--columns) - var(--gutter));
+  height:calc(var(--pitch) * var(--rows) - var(--gutter));
+  gap:var(--gutter); position:relative;
+}
+.ratio--wide .issue-stage .poster-grid { --gutter:.55cqw; }
+.issue-front .poster-cover-slot>.poster-cover { width:100%; height:100%; inset:0; }
+.issue-front .poster-cover img { object-fit:contain; }
+.issue-panel {
+  grid-area:2 / 1 / -2 / -2; position:relative; background:var(--issue-panel);
+  padding:1.35cqw; color:var(--custom-accent,var(--issue-face)); min-width:0; min-height:0;
+}
+.issue-front.ratio--wide .issue-panel { grid-area:1 / 1 / -1 / 5; padding:.95cqw; }
+.issue-panel svg { display:block; width:100%; height:100%; }
+.issue-panel text { fill:currentColor; }
+.issue-filler { min-height:0; display:grid; place-items:center; background:var(--issue-panel); }
+.issue-filler:nth-child(odd) { background:var(--issue-line); }
+.issue-filler .issue-disc {
+  width:80%; aspect-ratio:1; border-radius:50%;
+  background:radial-gradient(circle, #181719 0 4%,var(--issue-bg) 4% 22%,transparent 23%),
+    repeating-radial-gradient(circle,#181719 0 5%,#565459 5.4% 6%);
+}
+.issue-art { position:absolute; inset:0 -5cqw; overflow:hidden; pointer-events:none; color:var(--issue-line); }
+.issue-wave {
+  position:absolute; width:46cqw; height:42%; left:-6cqw; bottom:0;
+  background:radial-gradient(circle,var(--issue-bg) .12cqw,transparent .15cqw) 0 0/1.55cqw 1.55cqw,currentColor;
+  clip-path:polygon(0 20%,20% 20%,20% 24%,29% 24%,29% 30%,32% 30%,32% 45%,36% 45%,36% 54%,44% 54%,44% 61%,50% 61%,50% 67%,64% 67%,64% 77%,74% 77%,74% 85%,83% 85%,83% 94%,100% 94%,100% 100%,0 100%);
+}
+.issue-art::before {
+  content:""; position:absolute; width:31cqw; height:42%; right:-1cqw; top:0;
+  background:repeating-linear-gradient(transparent 0 .95cqw,currentColor .95cqw 2.1cqw);
+  clip-path:polygon(0 0,100% 0,100% 100%,84% 100%,84% 87%,91% 87%,91% 72%,70% 72%,70% 58%,61% 58%,61% 47%,48% 47%,48% 35%,33% 35%,33% 21%,0 21%);
+}
+.issue-dial {
+  position:absolute; width:32cqw; aspect-ratio:1; right:-12cqw; bottom:7%;
+  border:.14cqw solid currentColor; border-radius:50%;
+  background:radial-gradient(circle,var(--issue-line) 40%,transparent 40.5% 54%,currentColor 54.5% 55%,transparent 55.5%);
+}
+.issue-dial::before {
+  content:""; position:absolute; inset:6%; border-radius:50%;
+  background:repeating-conic-gradient(currentColor 0 1deg, transparent 1deg 5deg);
+  mask:radial-gradient(transparent 64%,#000 65%);
+}
+.issue-dial::after {
+  content:""; position:absolute; inset:26%; border-radius:50%; border:.16cqw solid var(--issue-panel);
+  background:radial-gradient(circle,var(--issue-panel) .13cqw,transparent .16cqw) center/1.5cqw 1.5cqw;
+}
+.issue-axis {
+  position:absolute; left:0; right:0; top:46%; height:1cqw; opacity:.6;
+  background:linear-gradient(var(--issue-ink),var(--issue-ink)) center / 100% .08cqw no-repeat,
+    repeating-linear-gradient(90deg, var(--issue-ink) 0 .09cqw, transparent .09cqw .72cqw);
+}
+.issue-art::after {
+  content:""; position:absolute; width:21cqw; aspect-ratio:1; left:-8cqw; top:12%;
+  border-radius:50%; border:.16cqw solid; box-shadow:0 0 0 1cqw var(--issue-bg),0 0 0 1.18cqw currentColor;
+}
+
+/* Feature pages. */
+.issue-lead .poster-grid { min-height:0; }
+.issue-lead .poster-cover-slot { padding:2cqw; }
+.issue-lead .poster-cover-slot>.poster-cover { width:min(95cqh,95cqw); height:min(95cqh,95cqw); inset:auto; }
+.issue-lead .poster-item { gap:2cqw; }
+.issue-lead .poster-caption { display:grid; grid-template-columns:auto minmax(0,1fr); column-gap:2.4cqw; }
+.issue-lead .poster-caption .poster-rank[contenteditable] {
+  grid-row:1 / span 2; font-size:14cqw; color:var(--accent); letter-spacing:-.065em; padding-right:1cqw;
+}
+.issue-lead .poster-song { font-size:7.5cqw; }
+.issue-lead .poster-artist { font-size:3.4cqw; }
+.issue-lead .issue-review { grid-column:1/-1; font-size:2.4cqw; border-top:.12cqw solid; padding-top:1cqw; }
+.issue-lead:not(.ratio--portrait) .poster-item { flex-direction:row; }
+.issue-lead:not(.ratio--portrait) .poster-caption { width:41%; display:flex; flex-direction:column; justify-content:center; gap:1.2cqw; }
+.issue-lead:not(.ratio--portrait) .poster-song { font-size:5.3cqw; }
+.issue-lead:not(.ratio--portrait) .poster-artist { font-size:2.25cqw; }
+.issue-lead:not(.ratio--portrait) .issue-review { font-size:1.85cqw; }
+.issue-lead.ratio--wide .poster-caption .poster-rank[contenteditable] { font-size:9cqw; }
+.issue-lead.ratio--wide .issue-review { font-size:1.4cqw; }
+.issue-focus .poster-item { gap:1.25cqw; }
+.issue-focus .poster-caption { display:grid; grid-template-columns:auto minmax(0,1fr); column-gap:1.3cqw; border-top:.13cqw solid; padding-top:1cqw; }
+.issue-focus .poster-caption .poster-rank[contenteditable] { grid-row:1/span 2; color:var(--accent); font-size:5.4cqw; }
+.issue-focus .issue-review { grid-column:1/-1; }
+.issue-focus.ratio--wide .poster-caption .poster-rank[contenteditable] { font-size:3.35cqw; }
+.issue-focus.ratio--wide .poster-song { font-size:1.96cqw; }
+.issue-focus.ratio--wide .poster-artist { font-size:1.2cqw; }
+.issue-focus.ratio--wide .issue-review { font-size:1.08cqw; }
+.issue-focus .poster-cover-slot { background:#efede6; }
+.issue-focus .poster-cover-slot>.poster-cover { width:min(100cqw,100cqh); height:min(100cqw,100cqh); inset:auto; }
+
+/* Review columns and compact closing index. */
+:is(.issue-notes,.issue-chart) .poster-grid { gap:0 2.5cqw; }
+:is(.issue-notes,.issue-chart) .poster-item {
+  display:grid; grid-template-columns:min(37%,var(--art-size)) minmax(0,1fr);
+  gap:1.35cqw; padding:1cqw 0; border-bottom:.1cqw solid #1715184d;
+}
+.issue-notes { --art-size:19cqw; }
+.issue-notes.ratio--square { --art-size:13cqw; }
+.issue-chart { --art-size:9cqw; }
+.issue-chart.ratio--square { --art-size:6.4cqw; }
+:is(.issue-notes,.issue-chart) .poster-caption { align-self:center; }
+:is(.issue-notes,.issue-chart) .poster-caption .poster-rank[contenteditable] {
+  border-left:.5cqw solid var(--accent); padding-left:.55cqw; margin-bottom:.7cqw;
+}
+.issue-chart .poster-item { padding:.45cqw 0; gap:1cqw; }
+.issue-chart .poster-caption { display:grid; grid-template-columns:auto minmax(0,1fr); align-items:center; column-gap:.8cqw; }
+.issue-chart .poster-caption .poster-rank[contenteditable] { grid-row:1/span 2; font-size:2.5cqw; margin:0; }
+.issue-chart .poster-song { font-size:2cqw; }
+.issue-chart .poster-artist { font-size:1.23cqw; }
+.issue-chart .issue-review { grid-column:1/-1; font-size:1.27cqw; margin-top:.34cqw; }
+.issue-notes.ratio--square .issue-review { font-size:1.25cqw; }
+.issue-chart.ratio--square .issue-review { font-size:1cqw; }
+.issue-notes.ratio--wide .poster-item { display:flex; gap:.6cqw; border:0; padding:.55cqw 0; }
+.issue-notes.ratio--wide .poster-caption { width:100%; }
+.issue-notes.ratio--wide .poster-caption .poster-rank[contenteditable] { font-size:1.6cqw; float:left; margin:0 .58cqw 0 0; }
+.issue-notes.ratio--wide .poster-song { font-size:1.65cqw; }
+.issue-notes.ratio--wide .poster-artist { font-size:1cqw; }
+.issue-notes.ratio--wide .issue-review { font-size:.83cqw; }
+.issue-chart.ratio--wide { --art-size:6.4cqw; }
+.issue-chart.ratio--wide .poster-item { gap:.65cqw; }
+.issue-chart.ratio--wide .poster-caption .poster-rank[contenteditable] { font-size:1.4cqw; border-width:.23cqw; padding-left:.22cqw; }
+.issue-chart.ratio--wide .poster-caption { column-gap:.45cqw; }
+.issue-chart.ratio--wide .poster-song { font-size:1.22cqw; }
+.issue-chart.ratio--wide .poster-artist { font-size:.85cqw; }
+.issue-chart.ratio--wide .issue-review { font-size:.76cqw; }
+.issue-index .poster-grid { grid-auto-flow:column; gap:0 2.2cqw; grid-template-rows:repeat(var(--rows),minmax(0,1fr)); }
+.issue-index .poster-item { justify-content:center; border-bottom:.08cqw solid #17151844; }
+.issue-index .poster-caption { display:flex; gap:.62cqw; align-items:baseline; }
+.issue-index .poster-caption .poster-rank[contenteditable] { font-size:calc(1cqw * var(--index-size)); color:var(--accent); flex:none; }
+.issue-index .poster-song { font-size:calc(1cqw * var(--index-size)); min-width:0; }
+.issue-index .poster-artist { font-size:calc(.74cqw * var(--index-size)); margin-left:auto; max-width:43%; flex-shrink:0; }
+.issue-index.ratio--wide .poster-caption :is(.poster-song,.poster-rank[contenteditable]) { font-size:min(1.2cqw,calc(1cqw * var(--index-size))); }
+.issue-index.ratio--wide .poster-artist { font-size:.88cqw; }
+
+.issue-notes:not(.ratio--wide) .poster-song[contenteditable]:not(:focus) {
+  display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; white-space:normal; overflow-wrap:anywhere;
+}
+.issue-lead .poster-song[contenteditable]:not(:focus) {
+  display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; white-space:normal; overflow-wrap:anywhere;
+}
+.issue-notes.ratio--square .poster-caption .poster-rank[contenteditable] { font-size:2.6cqw; margin-bottom:.45cqw; }
+.issue-notes.ratio--square .poster-song { font-size:2.2cqw; }
+.issue-notes.ratio--square .poster-artist { font-size:1.25cqw; }
+.issue-notes.ratio--square .issue-review { margin-top:.3cqw; }
+
+/* Keep both lines at their intrinsic height, including descenders and Hangul. */
+.poster--vinyl:not(.poster-text-only) .poster-grid .poster-item .poster-caption {
+  height:auto; grid-auto-rows:max-content; padding-bottom:.12cqw;
+}
+.poster--vinyl .poster-caption :is(.poster-song,.poster-artist) { line-height:1.38; }
+.issue .poster-title { font-family:var(--label); font-weight:800; letter-spacing:-.04em; line-height:1.13; }
+.issue-brand strong { line-height:1.09; }
+/* 02 — offset type on a continuous roll of record sleeves. */
+.issue-front.issue-tape { background:var(--issue-bg); }
+.issue-tape.issue-front :is(.issue-mast,.poster-footer) { border:0; }
+.tape-stage {
+  position:relative; flex:1; min-height:0; container-type:size; overflow:hidden;
+  margin-inline:-3.5cqw;
+}
+.ratio--wide .tape-stage { margin-inline:-3cqw; }
+.tape-stage .poster-grid {
+  position:absolute; inset:0; place-items:center; gap:0;
+  --tile:min(calc(69cqw / var(--columns)),calc(94cqh / var(--rows)));
+}
+.tape-stage .poster-item {
+  position:relative; width:var(--tile); height:var(--tile);
+  left:calc(var(--direction) * 13%);
+}
+.tape-frame {
+  position:absolute; inset:1.5cqh 3.5cqw; border:.25cqw solid;
+  display:flex; flex-direction:column; justify-content:space-between; pointer-events:none;
+}
+.tape-marks { display:flex; justify-content:space-between; padding:.52cqw; }
+.tape-marks .issue-mark { width:3.3cqw; height:3.3cqw; }
+.ratio--wide .tape-marks .issue-mark { width:2.25cqw; height:2.25cqw; }
+.tape-count {
+  position:absolute; left:3.75cqw; top:calc(50% + 8.6cqw); padding:.23cqw .55cqw;
+  font:700 1.15cqw/1.25 'Courier New',monospace; white-space:pre; letter-spacing:.08em;
+  background:var(--issue-bg);
+}
+.tape-headline {
+  position:absolute; width:93%; max-height:17cqw; left:3.5%; top:50%; transform:translateY(-50%);
+  display:block; pointer-events:none;
+}
+.tape-headline rect { fill:var(--issue-panel); }
+.tape-headline text { fill:var(--custom-accent,var(--issue-face)); }
+
+:is(.poster--basic,.poster--chroma) {
+  --paper:#f7f7f5; --ink:#181818; --accent:var(--ink);
+  padding:3cqw; font-family:'Helvetica Neue',Arial,'PingFang SC',sans-serif;
+}
+:is(.poster--basic,.poster--chroma) .poster-kicker,
+:is(.poster--basic,.poster--chroma) .poster-footer span:first-child { display:none; }
+:is(.poster--basic,.poster--chroma) .poster-head {
+  display:flex; gap:2cqw; align-items:baseline; justify-content:space-between; margin-bottom:2cqw;
+}
+:is(.poster--basic,.poster--chroma) .poster-title {
+  font:800 4.6cqw/1.12 'Helvetica Neue',Arial,'PingFang SC',sans-serif; margin:0; letter-spacing:-.045em;
+}
+:is(.poster--basic,.poster--chroma) .poster-subtitle { text-align:right; max-width:42%; flex:none; font-weight:600; }
+:is(.poster--basic,.poster--chroma) .poster-footer { justify-content:end; border:0; padding:0; margin-top:1.3cqw; }
+:is(.poster--basic,.poster--chroma) .poster-caption { height:auto; }
+:is(.poster--basic,.poster--chroma).ratio--wide .poster-title { font-size:3.1cqw; }
+.poster--basic .basic-wallpaper { position:absolute; inset:0; width:100%; height:100%; object-fit:cover; pointer-events:none; }
+.poster--basic :is(.poster-head,.poster-grid,.poster-footer) { position:relative; }
+.poster--chroma { --ink:#17161a; }
+.poster--chroma .poster-footer { justify-content:space-between; align-items:center; }
+.poster--chroma .color-key { display:flex; height:1.1cqw; width:32%; }
+.color-key i { flex:1; }

@@ -44,9 +44,17 @@ with sync_playwright() as pw:
                 page.locator('#list-browse').tap()
                 assert page.locator('.poster').is_visible()
                 page.locator('#zoom-in').tap()
-            for theme in ['editorial','gallery','spring']:
+            seasons = ['spring', 'summer', 'autumn', 'winter']
+            for theme in ['basic','chroma','vinyl','editorial','gallery','annual','annual-tape', *seasons]:
                 page.locator('#tab-theme').click()
-                page.locator('[data-theme=%s]' % ('seasonal' if theme=='spring' else theme)).click()
+                if theme == 'annual-tape':
+                    page.click('[data-issue-theme="02"]')
+                    assert page.evaluate('document.documentElement.scrollWidth<=innerWidth')
+                else:
+                    page.locator('[data-theme=%s]' % ('seasonal' if theme in seasons else theme)).click()
+                if theme=='chroma': page.wait_for_function('!CoverColors.busy')
+                if theme in seasons:
+                    page.locator(f'[data-season="{theme}"]').click()
                 img=export(page)
                 if not mobile:
                     desktop[theme]=img

@@ -1,6 +1,21 @@
+// Subtheme IDs are independent of the year printed on the chart.
+const issueThemes = {
+  '01': {cover:'wave', label:'声波拼贴', palette:'pop'},
+  '02': {cover:'tape', label:'错位字带', palette:'signal'}
+};
+function issueThemeFor(state) {
+  return Object.hasOwn(issueThemes, state.issueTheme) ? issueThemes[state.issueTheme] : issueThemes['01'];
+}
+
 // Old projects stored two switches ("labels" and "art"). Keep the non-text
 // layout when toggling text-only export, including across a project round trip.
 function normalizePosterLayout(state) {
+  // Both legacy covers belonged to the first design.
+  if (typeof state.issueTheme !== 'string' || !Object.hasOwn(issueThemes,state.issueTheme)) state.issueTheme = '01';
+  if (state.issuePalette) state.issueColors = {'01':state.issuePalette, ...state.issueColors};
+  delete state.issuePalette;
+  delete state.issueStyle;
+  delete state.issueEdition;
   if (!['caption', 'list', 'none'].includes(state.infoMode)) state.infoMode = state.labels === false ? 'none' : 'caption';
   state.labels = state.infoMode === 'caption';
   if (state.perPage !== 'all' && !(Number.isInteger(state.perPage) && state.perPage > 0 && state.perPage <= 100)) state.perPage = 12;
@@ -39,10 +54,12 @@ function fitCoverGrid(count, aspect, featured, listAxis = null) {
 function galleryMargin(state) {
   const override = state.galleryLayout?.margin;
   if (Number.isFinite(override)) return Math.min(7, Math.max(2, override));
-  return state.art !== 'text' && state.infoMode === 'list' ? 2.5 : 3.5;
+  if (state.art !== 'text' && state.infoMode === 'list') return 2.5;
+  if (state.art !== 'text' && state.infoMode === 'none' && state.ratio === 'portrait') return 4.5;
+  return 3.5;
 }
 
-function posterLayout(state, total, page = 0) {
+function posterLayout(state, total) {
   const wide = state.ratio === 'wide', portrait = state.ratio === 'portrait';
   if (state.art === 'text') {
     const columns = wide ? 3 : 2;
@@ -52,16 +69,17 @@ function posterLayout(state, total, page = 0) {
   const list = state.infoMode === 'list';
   const mosaic = list || state.infoMode === 'none';
   const featured = state.gridMode === 'featured';
-  // Keep the original per-page geometry (including its final page) for small
-  // captioned grids. A separate list balances just the entries on this sheet.
-  const visible = Math.max(1, Math.min(count, total - page * count));
+  // Size every sheet like the first. Only a single short chart should shrink
+  // the mosaic and directory to its actual item count.
+  const visible = Math.max(1, Math.min(count, total));
   const lines = portrait ? 24 : wide ? 44 : 46;
   const autoColumns = Math.min(Math.ceil(visible / lines), portrait ? 4 : 3);
   const listColumns = Math.min(visible, Number(state.listColumns) || autoColumns);
   const listRows = Math.ceil(visible / listColumns);
   // Leave room for rows below a portrait grid, or for each column alongside it.
   // The directory also gets any space left when square tiles fit the other axis.
-  const gridShare = portrait ? 100 - Math.min(48, Math.max(16, listRows * 1.65))
+  const minimal = state.theme === 'basic' || state.theme === 'chroma';
+  const gridShare = portrait ? 100 - Math.min(48, Math.max(16, listRows * (minimal ? 1.35 : 1.65)))
     : Math.max(46, 70 - 9 * (listColumns - 1));
   const n = mosaic ? visible : count;
   const classicGrid = !mosaic && !featured && state.perPage !== 'all' && count <= 36;
@@ -72,11 +90,70 @@ function posterLayout(state, total, page = 0) {
     const columns = choices.length ? choices.reduce((a,b) => Math.abs(a-ideal) <= Math.abs(b-ideal) ? a : b) : Math.ceil(ideal);
     grid = {columns, rows:Math.ceil(count / columns), large:0};
   } else {
-    const paperAspect = portrait ? .86 : wide ? 2.28 : 1.22;
+    // The smaller masthead leaves more space for full rows of covers.
+    const paperAspect = minimal ? (portrait ? .78 : wide ? 2.1 : 1.1)
+      : (portrait ? .86 : wide ? 2.28 : 1.22);
     const aspect = !list ? paperAspect : paperAspect * (portrait ? 100 / gridShare : gridShare / 100);
     grid = fitCoverGrid(n, aspect, featured, list ? (portrait ? 'below' : 'right') : null);
   }
-  const gap = state.gridGap === 'auto' ? (state.infoMode === 'none' ? 2 : 5) : Number(state.gridGap);
+  // The 8 × 8 cover sheet uses an 8px gutter on a 137px pitch.
+  const gap = state.gridGap === 'auto' ? (state.infoMode === 'none' ? 6 : 5) : Number(state.gridGap);
   return {...grid, count, list, mosaic, gap, classicGrid, below:portrait,
     gridShare, listColumns, listRows};
+}
+
+const issueLayouts = {
+  lead:  {label:'单篇', size:1,  columns:1, wide:1},
+  focus: {label:'精选', size:4,  columns:2, wide:4},
+  notes: {label:'短评', size:10, columns:2, wide:5},
+  chart: {label:'速览', size:20, columns:2, wide:4}
+};
+const defaultIssueRanges = [
+  {end:1, kind:'lead'}, {end:5, kind:'focus'}, {end:25, kind:'notes'}, {end:null, kind:'chart'}
+];
+
+// Endpoints are inclusive ranks. The last band follows the length of the chart.
+function issueRanges(state, total) {
+  const saved = state.issueRanges?.[state.chartType];
+  const valid = Array.isArray(saved) && saved.length > 0 && saved.every((band, i) =>
+    band && Object.hasOwn(issueLayouts, band.kind) && (i === saved.length-1 ? band.end === null :
+      Number.isSafeInteger(band.end) && band.end > (i ? saved[i-1].end : 0)));
+  const ranges = [];
+  for (const {end, kind} of valid ? saved : defaultIssueRanges) {
+    ranges.push({end: Math.min(end ?? total, total), kind});
+    if (end === null || end >= total) break;
+  }
+  return ranges;
+}
+
+// One page plan for the preview, search, navigation and the ZIP exporter.
+// The cover and end index repeat entries but never own their search targets.
+function issuePages(state, total) {
+  if (state.theme !== 'annual' || state.art === 'text' || state.issueFixed || !total) return null;
+  const pages = [];
+  const wide = state.ratio === 'wide';
+  function add(issue, label, start, count, columns) {
+    columns = Math.min(count, columns);
+    pages.push({issue, label, start, count, columns, rows:Math.ceil(count / columns)});
+  }
+  const tape = issueThemeFor(state).cover === 'tape';
+  const columns = tape ? (wide ? 4 : 3) : (wide ? 7 : state.ratio === 'square' ? 5 : 4);
+  const rows = tape ? (wide ? 2 : 4) : (wide ? 3 : 5);
+  const slots = tape ? columns * rows : (wide ? 9 : columns * 2 + 3);
+  pages.push({issue:'front', label:'封面', start:0, count:Math.min(slots,total), columns, rows, slots});
+  let start = 0;
+  for (const {end, kind} of issueRanges(state, total)) {
+    const layout = issueLayouts[kind];
+    while (start < end) {
+      const count = Math.min(end - start, layout.size);
+      const label = count === 1 ? `第 ${start+1} 名` : `第 ${start+1}–${start+count} 名`;
+      add(kind, label, start, count, wide ? layout.wide : layout.columns);
+      start += count;
+    }
+  }
+  for (let start = 0; start < total; start += 100) {
+    const count = Math.min(100, total - start);
+    add('index', '完整索引', start, count, Math.ceil(count / (wide ? 25 : 34)));
+  }
+  return pages;
 }

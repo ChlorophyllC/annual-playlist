@@ -71,6 +71,7 @@ with sync_playwright() as pw:
         assert '3 项' in l('#workspace-meta').inner_text()
         assert l('#workspace-name').inner_text()=='编辑后的标题'
         l('#tab-theme').click()
+        l('[data-theme=gallery]').click()
         l('#gallery-gap').focus()
         page.keyboard.press('ArrowRight')
         assert l('#gap-value').inner_text()=='1.8%'
