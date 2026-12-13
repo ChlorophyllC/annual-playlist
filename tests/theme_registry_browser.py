@@ -46,7 +46,7 @@ with sync_playwright() as pw:
         p.click('[data-theme=studio]')
         assert p.inner_text('.issue-brand strong')=='Studio'
         assert p.locator('.studio-stage .poster-item').count()==8
-        assert p.locator('#motion-options').evaluate('e=>e.hidden')
+        assert not p.locator('#motion-options').evaluate('e=>e.hidden')
         p.fill('#issue-name','Other Press')
         p.click('[data-palette=night]')
         p.click('#issue-headline-edit')

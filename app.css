@@ -637,6 +637,10 @@ input[type=checkbox].sort-check:checked::after {
 .dialog__status.is-error { color: var(--danger); }
 .dialog__body { padding: 16px 20px 20px; overflow-y: auto; max-height: calc(100vh - 190px); }
 .dialog-section { display: grid; gap: 10px; }
+#motion-dialog { padding-inline:12px; width:fit-content; max-width:calc(100vw - 20px); }
+#motion-title { margin:0 auto 0 0; }
+#motion-dialog canvas { display:block; max-width:calc(100vw - 48px); max-height:calc(100dvh - 140px); margin:14px auto; width:auto; height:auto; }
+#motion-dialog .dialog__head { padding:12px 14px 0; }
 #headline-dialog { width:min(460px,calc(100vw - 24px)); }
 #headline-dialog .dialog__body { max-height:calc(100dvh - 50px); }
 #headline-dialog h2 { font-size:17px; margin:0; }
@@ -705,6 +709,11 @@ body:has(#welcome:not([hidden])) { overflow: hidden; }
   box-shadow: var(--shadow-m);
 }
 .status { bottom: 24px; pointer-events: none; display: flex; align-items: center; gap: 12px; }
+.status .footer-support { margin-top: 4px; font-size: 12px; }
+.status .footer-support a {
+  display: inline-block; padding-block: 5px; pointer-events: auto; color: inherit;
+  white-space: nowrap; font-weight: 650; text-underline-offset: 3px;
+}
 .status.error { background: var(--danger); color: #1c0705; }
 .status button { pointer-events: auto; flex: none; min-height: 0; padding: 2px 6px; font-size: 15px; line-height: 1; background: none; color: inherit; border-color: transparent; opacity: .6; }
 .status button:hover:not(:disabled) { background: none; border-color: transparent; opacity: 1; }

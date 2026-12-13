@@ -84,7 +84,7 @@ with sync_playwright() as pw:
         result=p.evaluate("""async () => {
           const project=getProjectState(), check="""+geometry+""";
           const errors=[],items=project.playlist.items;
-          for(const n of [1,2,3,4,5,6,7,8,13,39,64,65,77,100]){
+          for(const n of [1,2,3,4,5,6,7,8,10,13,39,64,65,72,73,77,99,101,136,100]){
             project.playlist.items=Array.from({length:n},(_,i)=>({...items[i%items.length],position:i,id:i+1}));
             if(n>=8) project.playlist.items[6].name='Candy Pink Magic Hole Flip Phone (나 어떡해) / 特别版';
             await loadProjectState(project);
@@ -95,7 +95,15 @@ with sync_playwright() as pw:
                 btn.click();
                 const problems=check();
                 if(problems.length) errors.push([n,ratio,btn.dataset.cover,problems.slice(0,2)]);
-                if(n===64 && document.querySelector('.type-ink')) errors.push(['64 should fill every cell']);
+                if(!document.querySelector('.type-field')) continue;
+                const photos=document.querySelectorAll('.type-field .poster-cover');
+                if(photos.length!==Math.min(n,100)) errors.push([n,'wrong front count']);
+                if([64,100].includes(n) && document.querySelector('.type-ink')) errors.push([n,'unfilled cell']);
+                if([10,64,100].includes(n)){
+                  const span=n===10 ? 'span 4' : 'span 2';
+                  if(![...photos].every(el=>el.closest('.poster-item').style.gridRowEnd===span))
+                    errors.push([n,'uneven cover size']);
+                }
               }
             }
           }
@@ -103,10 +111,14 @@ with sync_playwright() as pw:
         }""")
         assert not result,(len(result),result[:8])
         p.click('[data-issue-theme="01"]')
-        # Compare every image center with the corresponding spot in the ZIP,
-        # including the partially filled second copy of the numeral 100.
+        # A hundred songs fill one poster. Check the ZIP across that boundary.
+        p.evaluate("""async () => {
+          const project=getProjectState();
+          project.playlist.items.push(...project.playlist.items.slice(0,36).map((t,i)=>({...t,id:101+i,position:100+i})));
+          await loadProjectState(project);
+        }""")
         centers=[]
-        for page,count in enumerate([64,36]):
+        for page,count in enumerate([100,36]):
             p.select_option('#issue-jump',str(page))
             points=p.locator('.type-field .poster-cover').evaluate_all("""images=>{
               const r=document.querySelector('.poster').getBoundingClientRect();

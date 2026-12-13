@@ -8,6 +8,7 @@ const IssueMotion = (() => {
       .find(type=>MediaRecorder.isTypeSupported(type));
   const extension = mime && mime.startsWith('video/mp4') ? 'mp4' : 'webm';
   const button = document.getElementById('motion-export');
+  const previewButton = document.getElementById('motion-preview');
   if (!mime) {
     button.disabled = true;
     document.getElementById('motion-hint').textContent = '当前浏览器无法录制视频，仍可正常导出图片。';
@@ -15,6 +16,7 @@ const IssueMotion = (() => {
 
   function measure(root, origin) {
     const poster = root.querySelector('.issue-front');
+    if (poster.classList.contains('poster--studio')) return StudioMotion.measure(poster,origin);
     const css = getComputedStyle(poster);
     const color = name=>css.getPropertyValue('--issue-'+name).trim();
     if (poster.classList.contains('issue-tape')) {
@@ -148,6 +150,11 @@ const IssueMotion = (() => {
 
   function draw(ctx, still, tiles, scene, overlay, time) {
     ctx.drawImage(still,0,0);
+    if (scene.studio) {
+      StudioMotion.draw(ctx,scene,time/duration);
+      if (overlay) ctx.drawImage(overlay,0,0);
+      return;
+    }
     if (scene.tape) {
       drawTape(ctx,still,scene,time);
       ctx.drawImage(overlay,0,0);
@@ -183,6 +190,48 @@ const IssueMotion = (() => {
       ctx.restore();
     }
     if (overlay) ctx.drawImage(overlay,0,0);
+  }
+
+  // The preview uses the same clock and compositing code without recording.
+  async function preview(still,tiles,scene,overlay) {
+    const dialog=document.getElementById('motion-dialog');
+    const pause=document.getElementById('motion-pause');
+    const canvas=dialog.querySelector('canvas');
+    canvas.width=still.width; canvas.height=still.height;
+    const ctx=canvas.getContext('2d',{alpha:false});
+    let frame, start=performance.now(), pausedAt=null;
+    pause.textContent='暂停';
+    try {
+      await new Promise((resolve,reject)=>{
+        function tick() {
+          try {
+            const time=((performance.now()-start)/1000)%duration;
+            draw(ctx,still,tiles,scene,overlay,time);
+            frame=requestAnimationFrame(tick);
+          } catch (error) { reject(error); }
+        }
+        pause.onclick=()=>{
+          if (pausedAt===null) {
+            pausedAt=performance.now();
+            cancelAnimationFrame(frame);
+            pause.textContent='继续';
+          } else {
+            start+=performance.now()-pausedAt;
+            pausedAt=null;
+            pause.textContent='暂停';
+            tick();
+          }
+        };
+        dialog.onclose=resolve;
+        dialog.showModal();
+        tick();
+      });
+    } finally {
+      cancelAnimationFrame(frame);
+      dialog.onclose=pause.onclick=null;
+      if (dialog.open) dialog.close();
+      canvas.width=canvas.height=0;
+    }
   }
 
   async function record(still, tiles, scene, overlay) {
@@ -225,5 +274,5 @@ const IssueMotion = (() => {
       video.width=video.height=0;
     }
   }
-  return {measure, record, extension, button};
+  return {measure, record, preview, extension, button, previewButton};
 })();

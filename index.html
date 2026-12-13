@@ -15,12 +15,12 @@
       document.documentElement.dataset.theme = saved === 'auto' ? (hour >= 6 && hour < 18 ? 'light' : 'dark') : saved;
     })();
   </script>
-  <link rel="stylesheet" href="app.css?v=type-01" />
+  <link rel="stylesheet" href="app.css?v=1.4.0" />
   <link rel="stylesheet" id="poster-style" href="poster.css?v=themes-01" />
   <link rel="stylesheet" data-poster-style href="themes/issues/kitschfork/style.css?v=themes-01">
-  <link rel="stylesheet" data-poster-style href="themes/issues/studio/style.css?v=gallery-02">
+  <link rel="stylesheet" data-poster-style href="themes/issues/studio/style.css?v=motion-02">
   <link rel="stylesheet" data-poster-style href="themes/issues/studio/orbit.css?v=orbit-01">
-  <link rel="stylesheet" data-poster-style href="themes/issues/studio/typography.css?v=type-01">
+  <link rel="stylesheet" data-poster-style href="themes/issues/studio/typography.css?v=motion-02">
 </head>
 <body>
   <section id="welcome" class="welcome" hidden aria-labelledby="welcome-title">
@@ -296,6 +296,7 @@
           <p class="hint">高清导出建议使用桌面版 Chrome。手机上建议先选 3200 px。</p>
           <div id="motion-options" hidden>
             <h3 class="group-label">特刊动态封面</h3>
+            <button id="motion-preview" type="button" class="export-button">预览封面动效</button>
             <button id="motion-export" type="button" class="export-button">导出封面短视频 ↓</button>
             <p class="hint" id="motion-hint">4 秒循环 · 无声 · 长边 1600 px。始终使用特刊首页，录制时请保持此页可见。</p>
           </div>
@@ -349,9 +350,17 @@
     </section>
   </main>
 
-  <section id="status" class="status" hidden role="status" aria-live="polite"><span id="status-text"></span><button id="status-close" type="button" aria-label="关闭提示">×</button></section>
+  <section id="status" class="status" hidden role="status" aria-live="polite"><div id="status-text"></div><button id="status-close" type="button" aria-label="关闭提示">×</button></section>
   <div id="undo-bar" role="status" class="undo-bar" hidden><span id="undo-message"></span><button id="undo-delete" type="button">撤销</button></div>
 
+  <dialog id="motion-dialog" class="dialog" aria-labelledby="motion-title">
+    <form method="dialog" class="dialog__head">
+      <h2 id="motion-title">动态封面</h2>
+      <button type="button" id="motion-pause">暂停</button>
+      <button class="dialog__close" aria-label="关闭动态预览">×</button>
+    </form>
+    <canvas aria-label="4 秒循环封面预览"></canvas>
+  </dialog>
   <dialog id="headline-dialog" class="dialog" aria-labelledby="headline-label">
     <form class="dialog-section dialog__body">
       <div class="form-row">
@@ -436,9 +445,9 @@
   <script src="themes/regular/catalog.js?v=themes-01"></script>
   <script src="themes/issues/kitschfork/theme.js?v=themes-01"></script>
   <script src="themes/issues/studio/gallery.js?v=gallery-02"></script>
-  <script src="themes/issues/studio/orbit.js?v=orbit-01"></script>
-  <script src="themes/issues/studio/typography.js?v=type-01"></script>
-  <script src="themes/issues/studio/theme.js?v=type-01"></script>
+  <script src="themes/issues/studio/orbit.js?v=motion-02"></script>
+  <script src="themes/issues/studio/typography.js?v=motion-02"></script>
+  <script src="themes/issues/studio/theme.js?v=motion-02"></script>
   <script src="themes/community/local.js?v=themes-01"></script>
   <script src="themes.js?v=themes-01"></script>
   <script src="albums.js"></script>
@@ -449,11 +458,12 @@
   <script src="poster.js?v=orbit-01"></script>
   <script src="view.js?v=themes-01"></script>
   <script src="design.js?v=orbit-01"></script>
-  <script src="app.js"></script>
-  <script src="motion.js?v=themes-01"></script>
-  <script src="export.js?v=orbit-01"></script>
-  <script src="text-export.js"></script>
-  <script src="project.js?v=themes-01"></script>
+  <script src="app.js?v=1.4.0"></script>
+  <script src="themes/issues/studio/motion.js?v=motion-02"></script>
+  <script src="motion.js?v=motion-01"></script>
+  <script src="export.js?v=1.4.0"></script>
+  <script src="text-export.js?v=1.4.0"></script>
+  <script src="project.js?v=1.4.0"></script>
   <script src="manual.js"></script>
 </body>
 </html>
