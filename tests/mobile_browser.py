@@ -45,10 +45,15 @@ with sync_playwright() as pw:
                 assert page.locator('.poster').is_visible()
                 page.locator('#zoom-in').tap()
             seasons = ['spring', 'summer', 'autumn', 'winter']
-            for theme in ['basic','chroma','vinyl','editorial','gallery','annual','annual-tape', *seasons]:
+            for theme in ['basic','chroma','vinyl','editorial','gallery','annual','annual-tape','studio','studio-calendar','studio-steps','orbit-01','orbit-02','orbit-03','typography-01','typography-02','typography-03', *seasons]:
                 page.locator('#tab-theme').click()
-                if theme == 'annual-tape':
-                    page.click('[data-issue-theme="02"]')
+                if theme.startswith(('orbit-','typography-')):
+                    if theme.endswith('-01'): page.click(f'[data-family={theme[:-3]}]')
+                    page.click(f'[data-issue-theme="{theme[-2:]}"]')
+                    assert page.evaluate('document.documentElement.scrollWidth<=innerWidth')
+                elif theme in ('annual-tape','studio-calendar','studio-steps'):
+                    variant = '03' if theme == 'studio-steps' else '02'
+                    page.click(f'[data-issue-theme="{variant}"]')
                     assert page.evaluate('document.documentElement.scrollWidth<=innerWidth')
                 else:
                     page.locator('[data-theme=%s]' % ('seasonal' if theme in seasons else theme)).click()

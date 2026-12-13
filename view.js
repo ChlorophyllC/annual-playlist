@@ -127,7 +127,7 @@ window.showSamplePosters = items => {
   host.dataset.ready = 'true';
   const root = host.attachShadow({mode:'closed'});
   const style = document.createElement('style');
-  style.textContent = [...document.getElementById('poster-style').sheet.cssRules].map(rule => rule.cssText).join('\n') +
+  style.textContent = ThemeRegistry.posterCSS() +
     '.proof{container-type:inline-size;position:absolute;top:50%;left:50%;width:1200px;height:1600px;box-shadow:0 42px 96px #0004;transform-origin:center}';
   root.append(style);
   const examples = ['editorial','vinyl','spring'].map((theme,index) => {

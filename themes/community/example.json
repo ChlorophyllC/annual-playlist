@@ -1,0 +1,11 @@
+{
+  "version": 1,
+  "name": "夜航",
+  "author": "Annual Playlist",
+  "base": "swiss",
+  "kicker": "NIGHT FLIGHT   /   SELECTIONS",
+  "paper": "#152539",
+  "ink": "#F7F2DD",
+  "accent": "#FF9765",
+  "font": "serif"
+}

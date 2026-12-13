@@ -82,3 +82,43 @@ with sync_playwright() as pw:
             page.click('#tab-layout')
             page.select_option('#poster-ratio',ratio)
             compare(page,engine,'annual-tape-'+ratio,3200)
+        page.click('#tab-theme')
+        page.click('[data-theme=studio]')
+        for ratio in ['portrait','square','wide']:
+            page.click('#tab-layout')
+            page.select_option('#poster-ratio',ratio)
+            for variant in ['01','02','03']:
+                page.click('#tab-theme')
+                page.click(f'[data-issue-theme="{variant}"]')
+                assert page.evaluate("""() => {
+                    const rect = el => el.getBoundingClientRect();
+                    const title = rect(document.querySelector('.studio-headline'));
+                    const stage = rect(document.querySelector('.studio-stage'));
+                    const covers = [...document.querySelectorAll('.poster-cover')].map(rect);
+                    const separate = (a,b) => a.right<=b.left+.2 || a.left>=b.right-.2 ||
+                        a.bottom<=b.top+.2 || a.top>=b.bottom-.2;
+                    return covers.every((box,i) => box.width>8 && Math.abs(box.width-box.height)<.2 &&
+                      box.left>=stage.left-.2 && box.top>=stage.top-.2 && box.right<=stage.right+.2 &&
+                      box.bottom<=stage.bottom+.2 && separate(box,title) &&
+                      covers.slice(i+1).every(other=>separate(box,other)));
+                }"""), (ratio,variant)
+                compare(page,engine,'studio-'+variant+'-'+ratio,3200)
+                page.click('#page-next')
+                compare(page,engine,'studio-inner-'+variant+'-'+ratio,3200)
+
+        for family in ['orbit','typography']:
+            page.click('#tab-theme')
+            page.click(f'[data-family={family}]')
+            for ratio in ['portrait','square','wide']:
+                page.click('#tab-layout')
+                page.select_option('#poster-ratio',ratio)
+                for variant in ['01','02','03']:
+                    page.click('#tab-theme')
+                    page.click(f'[data-issue-theme="{variant}"]')
+                    compare(page,engine,f'{family}-{variant}-{ratio}',3200)
+                    if family=='typography' and variant=='01':
+                        # The entire sample fits inside the numeric poster.
+                        assert page.locator('#issue-jump option').count()==1
+                        continue
+                    page.click('#page-next')
+                    compare(page,engine,f'{family}-inner-{variant}-{ratio}',3200)

@@ -1,18 +1,11 @@
-// Subtheme IDs are independent of the year printed on the chart.
-const issueThemes = {
-  '01': {cover:'wave', label:'声波拼贴', palette:'pop'},
-  '02': {cover:'tape', label:'错位字带', palette:'signal'}
-};
 function issueThemeFor(state) {
-  return Object.hasOwn(issueThemes, state.issueTheme) ? issueThemes[state.issueTheme] : issueThemes['01'];
+  return ThemeRegistry.selection(state).variant;
 }
 
 // Old projects stored two switches ("labels" and "art"). Keep the non-text
 // layout when toggling text-only export, including across a project round trip.
 function normalizePosterLayout(state) {
-  // Both legacy covers belonged to the first design.
-  if (typeof state.issueTheme !== 'string' || !Object.hasOwn(issueThemes,state.issueTheme)) state.issueTheme = '01';
-  if (state.issuePalette) state.issueColors = {'01':state.issuePalette, ...state.issueColors};
+  ThemeRegistry.normalize(state);
   delete state.issuePalette;
   delete state.issueStyle;
   delete state.issueEdition;
@@ -127,20 +120,34 @@ function issueRanges(state, total) {
 }
 
 // One page plan for the preview, search, navigation and the ZIP exporter.
-// The cover and end index repeat entries but never own their search targets.
+// Only covers with full captions own search targets in a continuous edition.
 function issuePages(state, total) {
-  if (state.theme !== 'annual' || state.art === 'text' || state.issueFixed || !total) return null;
+  if (!ThemeRegistry.isIssue(state.theme) || state.art === 'text' || ThemeRegistry.publication(state).issueFixed || !total) return null;
   const pages = [];
   const wide = state.ratio === 'wide';
   function add(issue, label, start, count, columns) {
     columns = Math.min(count, columns);
     pages.push({issue, label, start, count, columns, rows:Math.ceil(count / columns)});
   }
-  const tape = issueThemeFor(state).cover === 'tape';
-  const columns = tape ? (wide ? 4 : 3) : (wide ? 7 : state.ratio === 'square' ? 5 : 4);
-  const rows = tape ? (wide ? 2 : 4) : (wide ? 3 : 5);
-  const slots = tape ? columns * rows : (wide ? 9 : columns * 2 + 3);
+  const {series,variant} = ThemeRegistry.selection(state);
+  const {columns,rows,slots} = series.frontLayout(state,variant,total);
   pages.push({issue:'front', label:'封面', start:0, count:Math.min(slots,total), columns, rows, slots});
+  if (variant.sequence && ThemeRegistry.publication(state).continuous !== false) {
+    const {size, includeFront} = variant.sequence;
+    const front = pages[0];
+    front.continuous = true;
+    front.includeFront = includeFront;
+    let start = includeFront ? front.count : 0;
+    // Share the last two sheets rather than leave one or two orphan tracks.
+    while (start < total) {
+      const left = total - start;
+      const count = left > size && left < size + Math.min(4,size) ? Math.ceil(left / 2) : Math.min(size, left);
+      const label = count === 1 ? `第 ${start+1} 名` : `第 ${start+1}–${start+count} 名`;
+      pages.push({issue:'sheet', continuous:true, label, start, count, columns:1, rows:1});
+      start += count;
+    }
+    return pages;
+  }
   let start = 0;
   for (const {end, kind} of issueRanges(state, total)) {
     const layout = issueLayouts[kind];
