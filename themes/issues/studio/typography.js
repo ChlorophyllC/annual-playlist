@@ -1,18 +1,17 @@
 // Typography uses the same editable fields and artwork for preview and export.
 const StudioTypography = (() => {
   const family = {id:'typography',label:'Typography',variants:[
-    ['01','数字拼图','digits','tangerine',64],
+    ['01','数字拼图','digits','tangerine',100],
     ['02','括号组曲','brackets','paper',8],
     ['03','错行诗','verse','moss',6]
   ].map(([id,label,cover,palette,size])=>({
-    id,label,cover,palette,typography:true,frontRatings:true,sequence:{size,includeFront:true}
+    id,label,cover,palette,typography:true,frontRatings:true,motion:true,sequence:{size,includeFront:true}
   }))};
 
-  // Each row is a six-bit stencil. The 6 and 4 have 33 and 31 cells:
-  // a 64-song chart can fill the original two figures exactly.
+  // Nine rows of six bits per numeral. A stroke is two cells wide.
   const glyphs = [
     [30,51,51,51,51,51,51,51,30],
-    [12,28,60,12,12,12,12,12,63],
+    [12,28,60,28,12,12,12,30,63],
     [30,51,3,7,14,28,56,48,63],
     [30,51,3,3,14,3,3,51,30],
     [6,14,30,54,54,54,63,6,6],
@@ -22,40 +21,57 @@ const StudioTypography = (() => {
     [30,51,51,51,30,51,51,51,30],
     [30,51,51,51,31,3,3,51,30]
   ];
+  // Sample evenly in reading order, without repeating a sleeve.
+  function spread(cells,count) {
+    return new Set(Array.from({length:count},(_,i)=>cells[Math.floor((i+.5)*cells.length/count)]));
+  }
   function mosaic(grid,cards,total,text) {
-    const digits = String(total);
-    const cells = [];
-    for (let y=0; y<9; y++) {
+    const digits=String(total);
+    const cells=[];
+    for (let y=0;y<9;y++) {
       [...digits].forEach((digit,i)=>{
-        for (let x=0; x<6; x++) {
-          if (glyphs[digit][y] & (32>>x)) cells.push([2*(7*i+x),2*y]);
+        for (let x=0;x<6;x++) {
+          if (glyphs[digit][y] & (32>>x)) cells.push([7*i+x,y]);
         }
       });
     }
-    // Subdivide only the cells needed for thin numerals. Short lists leave
-    // ink between photos, rather than repeating covers to fill the shape.
-    const splits = Math.max(0,Math.ceil((cards.length-cells.length)/3));
-    const tiles = [];
-    cells.forEach(([x,y],i)=>{
-      if (Math.floor((i+1)*splits/cells.length)>Math.floor(i*splits/cells.length)) {
-        for (const [dx,dy] of [[0,0],[1,0],[0,1],[1,1]]) tiles.push([x+dx,y+dy,1]);
-      } else tiles.push([x,y,2]);
-    });
-    tiles.sort((a,b)=>a[1]-b[1] || a[0]-b[0]);
-    // On one- and two-track editions the art spans the full stroke width.
-    const large = {1:[[4,6]],2:[[8,2],[0,12]]}[total];
-    const photos = new Map(cards.map((card,i)=>[Math.floor((i+.5)*tiles.length/cards.length),card]));
-    function place(node,x,y,size) {
-      node.style.gridArea = (y+1)+' / '+(x+1)+' / span '+size+' / span '+size;
+    // Find disjoint 2x2 squares along the stems. Each merge frees three
+    // photos for other strokes. For dense counts a split does the inverse.
+    const n=cards.length;
+    const free=new Set(cells.map(String));
+    const blocks=[];
+    if (n<cells.length) for (const cell of cells) {
+      const [x,y]=cell;
+      const block=[cell,[x+1,y],[x,y+1],[x+1,y+1]];
+      if (block.every(p=>free.has(p.toString()))) {
+        blocks.push(cell);
+        for (const p of block) free.delete(p.toString());
+      }
     }
-    tiles.forEach(([x,y,size],i)=>{
-      if (large?.some(([u,v])=>x>=u && x<u+4 && y>=v && y<v+4)) return;
-      const photo = !large && photos.get(i);
-      const node = photo || text('i','type-ink','');
+    const merged=spread(blocks,Math.min(n,blocks.length,Math.ceil(Math.max(0,cells.length-n)/3)));
+    const split=spread(cells,Math.max(0,Math.ceil((n-cells.length)/3)));
+    const tiles=[];
+    const covered=new Set();
+    for (const cell of cells) {
+      const [x,y]=cell;
+      if (covered.has(cell.toString())) continue;
+      if (merged.has(cell)) {
+        tiles.push([2*x,2*y,4]);
+        for (const p of [[x+1,y],[x,y+1],[x+1,y+1]]) covered.add(p.toString());
+      } else if (split.has(cell)) {
+        for (const [dx,dy] of [[0,0],[1,0],[0,1],[1,1]]) tiles.push([2*x+dx,2*y+dy,1]);
+      } else tiles.push([2*x,2*y,2]);
+    }
+    tiles.sort((a,b)=>a[1]-b[1] || a[0]-b[0]);
+    const small=spread(tiles.filter(t=>t[2]<4),n-merged.size);
+    let i=0;
+    for (const tile of tiles) {
+      const [x,y,size]=tile;
+      const photo=size===4 || small.has(tile);
+      const node=photo ? cards[i++] : text('i','type-ink','');
       if (!photo) grid.append(node);
-      place(node,x,y,size);
-    });
-    large?.forEach(([x,y],i)=>place(cards[i],x,y,4));
+      node.style.gridArea=(y+1)+' / '+(x+1)+' / span '+size+' / span '+size;
+    }
     grid.style.setProperty('--units',digits.length*14-2);
   }
 
@@ -115,7 +131,9 @@ const StudioTypography = (() => {
     stage.append(block,index);
     const numeric = cover==='digits';
     const wide = state.ratio==='wide';
-    const maxCols = numeric ? (wide ? 3 : state.ratio==='square' ? 2 : 4) : wide ? 1 : 2;
+    const dense=n>72;
+    const maxCols = numeric ? ({wide:3,square:2,portrait:4}[state.ratio]+Number(dense)) : wide ? 1 : 2;
+    if (dense) stage.classList.add('type-dense');
     const cols = Math.min(maxCols,Math.ceil(n/(numeric ? 8 : 4)));
     index.style.setProperty('--cols',cols);
     index.style.setProperty('--lines',Math.ceil(n/cols));

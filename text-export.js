@@ -9,6 +9,6 @@
     if (chart.unresolved?.length) lines.push('', '未纳入专辑榜的条目：', ...chart.unresolved.map(item => `- ${item.name || item.id}`));
     const blob = new Blob([`${heading}\n\n${lines.join('\n')}\n`], {type: 'text/plain;charset=utf-8'});
     if (url) URL.revokeObjectURL(url); url = URL.createObjectURL(blob);
-    const link = document.createElement('a'); link.href = url; link.download = `${chart.title.replace(/[<>:"/\\|?*]/g, '_')}.txt`; link.click(); showStatus(`已保存 ${chart.items.length} 条文字记录。`);
+    const link = document.createElement('a'); link.href = url; link.download = `${chart.title.replace(/[<>:"/\\|?*]/g, '_')}.txt`; link.click(); showExportSuccess(`已保存 ${chart.items.length} 条文字记录。`);
   });
 })();

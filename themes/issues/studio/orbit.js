@@ -3,9 +3,9 @@
 // exporter measures their CSS boxes and clips each decoded bitmap separately.
 const StudioOrbit = (() => {
   const family = {id:'orbit',label:'Orbit',variants:[
-    {id:'01',label:'钟面',cover:'clock',palette:'night',orbit:true,frontRatings:true,sequence:{size:12,includeFront:true}},
-    {id:'02',label:'椭圆轨道',cover:'ellipse',palette:'paper',orbit:true,frontRatings:true,sequence:{size:9,includeFront:true}},
-    {id:'03',label:'星座',cover:'stars',palette:'azure',orbit:true,frontRatings:true,sequence:{size:8,includeFront:true}}
+    {id:'01',label:'钟面',cover:'clock',palette:'night',orbit:true,frontRatings:true,motion:true,sequence:{size:12,includeFront:true}},
+    {id:'02',label:'椭圆轨道',cover:'ellipse',palette:'paper',orbit:true,frontRatings:true,motion:true,sequence:{size:9,includeFront:true}},
+    {id:'03',label:'星座',cover:'stars',palette:'azure',orbit:true,frontRatings:true,motion:true,sequence:{size:8,includeFront:true}}
   ]};
   const rad = Math.PI / 180;
   const polar = (x,y,r,a) => [x+r*Math.cos(a*rad),y+r*Math.sin(a*rad)];
@@ -51,22 +51,16 @@ const StudioOrbit = (() => {
     return {dots,title:arc ? [18,527,472,397] : [306,321,388,358]};
   }
 
-  function ellipse(svg,n) {
+  function ellipsePoint(t) {
     const turn = -30;
-    const point = (a,b,t) => {
-      const u=a*Math.cos(t*rad), v=b*Math.sin(t*rad);
-      return [500+u*Math.cos(turn*rad)-v*Math.sin(turn*rad),
-              510+u*Math.sin(turn*rad)+v*Math.cos(turn*rad)];
-    };
-    for (const [rx,ry,angle,dash] of [[440,206,-30,'none'],[487,230,-30,'3 7'],[456,111,-43,'none']]) {
-      shape(svg,'ellipse',{cx:500,cy:510,rx,ry,transform:'rotate('+angle+' 500 510)',
-        'stroke-dasharray':dash,opacity:dash==='none' ? .67 : .95,'stroke-width':1.5});
-    }
-    star(svg,500,510,35);
-    shape(svg,'circle',{cx:500,cy:510,r:52,'stroke-dasharray':'1 6','stroke-width':2});
-    for (let i=0; i<4; i++) star(svg,764+62*i,903,32-6*i);
-    const points=Array.from({length:n},(_,i)=>point(440,206,-90+i*360/n));
-    const dots = points.map(([x,y],i)=>{
+    const u=440*Math.cos(t*rad), v=206*Math.sin(t*rad);
+    return [500+u*Math.cos(turn*rad)-v*Math.sin(turn*rad),
+            510+u*Math.sin(turn*rad)+v*Math.cos(turn*rad)];
+  }
+
+  function ellipseDots(n) {
+    const points=Array.from({length:n},(_,i)=>ellipsePoint(-90+i*360/n));
+    return points.map(([x,y],i)=>{
       const near = Math.min(...points.map(([u,v],j)=>i===j?Infinity:Math.hypot(x-u,y-v)));
       // Leave the upper left open for type. Offset inward labels on the
       // minor axis so neither the sun nor its dotted halo obscures a rank.
@@ -76,6 +70,17 @@ const StudioOrbit = (() => {
       const offset = Math.hypot(x-500,y-510)-diameter/2 < 130 ? 34 : 0;
       return [x,y,diameter,...polar(x,y,diameter/2+39,a+offset)];
     });
+  }
+
+  function ellipse(svg,n) {
+    for (const [rx,ry,angle,dash] of [[440,206,-30,'none'],[487,230,-30,'3 7'],[456,111,-43,'none']]) {
+      shape(svg,'ellipse',{cx:500,cy:510,rx,ry,transform:'rotate('+angle+' 500 510)',
+        'stroke-dasharray':dash,opacity:dash==='none' ? .67 : .95,'stroke-width':1.5});
+    }
+    star(svg,500,510,35);
+    shape(svg,'circle',{cx:500,cy:510,r:52,'stroke-dasharray':'1 6','stroke-width':2});
+    for (let i=0; i<4; i++) star(svg,764+62*i,903,32-6*i);
+    const dots = ellipseDots(n);
     return {dots,title:[5,8,456,205]};
   }
 
@@ -165,5 +170,5 @@ const StudioOrbit = (() => {
     });
     return title;
   }
-  return {family,compose};
+  return {family,compose,ellipsePoint};
 })();

@@ -67,7 +67,7 @@ ThemeRegistry.register({
 - 需要连续海报时，在版式上设置 `sequence: {size: 7, includeFront: false}`，并在刊物提供 `composeSheet({poster,grid,format,total,range,page,pages,variant,state,text,editable})`。`size` 是内页容量。仅当封面完整列出曲名和艺人时才设 `includeFront: true`，分页和搜索会把封面计入榜单。[Typography](../themes/issues/studio/typography.js) 的数字拼图用 `total` 确定数字，用 `grid.children` 获取当页作品。
 - `template(state,total)` 返回默认大标题，支持 `{时间}` 和 `{数量}`。`headline(state,title,period)` 接收替换后的纯文本，返回带 viewBox 和可读 aria-label 的 SVG。预览和标题编辑框调用同一函数。
 - `composeFront({poster,grid,format,total,type,text,editable,variant,state})` 编排已经生成的卡片，返回标题容器。`frontCaptions:true` 保留歌名、音乐人和可选序号。保留原来的图片节点和编辑字段，避免重新请求图片或破坏编辑同步。
-- 配色项提供 `id, name, bg, panel, face, ink, line, accent`。每个版式的 `palette` 必须指向现有配色。未接入动画的版式保持 `motion` 未设置。目前动态导出只实现了 Kitschfork 的两个渲染器。
+- 配色项提供 `id, name, bg, panel, face, ink, line, accent`。每个版式的 `palette` 必须指向现有配色。未接入动画的版式保持 `motion` 未设置。Studio 的 [动效模块](../themes/issues/studio/motion.js) 从首页测量图文边界，将要移动的元素加入 `parts`。导出器会分开绘制背景、活动元素和用户贴图。预览与录制共用同一绘制函数，参数 `t` 从 0 到 1 表示一个循环，首尾应与静态封面一致。
 
 ### 预览、导出与测试
 
@@ -82,6 +82,7 @@ python3 tests/issue_browser.py
 python3 tests/gallery_browser.py
 python3 tests/orbit_browser.py
 python3 tests/typography_browser.py
+python3 tests/studio_motion_browser.py
 python3 tests/visual_browser.py
 python3 tests/mobile_browser.py
 ```

@@ -153,6 +153,15 @@ function showStatus(message, error = false) {
   statusText.textContent = message; status.hidden = false;
   status.classList.toggle('error', error);
   statusTimer = setTimeout(() => { status.hidden = true; }, error ? 12000 : 8000);
+  return statusText;
+}
+// Reuse the footer invitation once per page, without storing a preference.
+let exportThanksShown = false;
+function showExportSuccess(message) {
+  const toast = showStatus(message);
+  if (exportThanksShown || !toast) return;
+  toast.append($('.site-footer .footer-support').cloneNode(true));
+  exportThanksShown = true;
 }
 $('#status-close').addEventListener('click', () => { clearTimeout(statusTimer); status.hidden = true; });
 function setBusy(node, text) {

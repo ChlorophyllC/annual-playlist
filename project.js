@@ -84,7 +84,7 @@
       files.unshift(['project.json',JSON.stringify(payload)]);
       const blob=zipStore(files);if(downloadUrl)URL.revokeObjectURL(downloadUrl);downloadUrl=URL.createObjectURL(blob);
       const link=document.createElement('a');link.href=downloadUrl;link.download=`${(payload.playlist.playlist.name||'年度歌单').replace(/[<>:"/\\|?*]/g,'_')}.annual.zip`;link.click();
-      showStatus(assetCount?`工程 ZIP 已保存：歌单和设置在 project.json，${assetCount} 张自定义图片单独放在 assets/。在线封面保留链接，不重复打包。`:'工程 ZIP 已保存。在线封面只保留来源链接，没有重复打包图片。');
+      showExportSuccess(assetCount?`工程 ZIP 已保存：歌单和设置在 project.json，${assetCount} 张自定义图片单独放在 assets/。在线封面保留链接，不重复打包。`:'工程 ZIP 已保存。在线封面只保留来源链接，没有重复打包图片。');
     }catch(error){showStatus(`保存失败：${error.message}`,true);}finally{clearBusy(button);}
   });
   input.addEventListener('change',async()=>{

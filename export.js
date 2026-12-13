@@ -166,22 +166,40 @@
     root.append(style, poster);
     // Decoding the outer SVG does not guarantee that WebKit has painted
     // nested cover images. Use the decoded originals directly on the canvas.
-    const motion = format==='video';
+    const motion = format==='video' || format==='preview';
     const {placements,scene} = measureCovers(root, images, longEdge / 1600, motion);
     for (const img of images) img.remove();
     const overlays = placements.length || motion ? [...poster.querySelectorAll(
       '.poster-cover > :is(.poster-rank,.poster-rating,.theme-art-ornament),.custom-poster-element,.tape-frame,.tape-count,.tape-headline'
     )] : [];
+    const layer = () => {
+      const surface=document.createElement('canvas');
+      surface.width=canvas.width;
+      surface.height=canvas.height;
+      return surface;
+    };
+    let overlay;
     try {
       const ctx = canvas.getContext('2d');
       if (!ctx) throw new Error('设备无法创建超清画布，请降低分辨率重试');
       for (const node of overlays) node.style.visibility = 'hidden';
+      // Studio moves individual parts over a clean print. Keep placeholders
+      // (including skipped artwork) and ratings attached to their own sleeve.
+      if (scene?.studio) for (const node of scene.parts) node.style.visibility='hidden';
       await paintLayer(ctx, root);
       if (!ctx.getImageData(canvas.width-2,canvas.height-2,1,1).data[3]) {
         throw new Error('画布未完整绘制，请降低分辨率或每页数量重试');
       }
-      for (const placement of placements) paintCover(ctx, placement);
-      let overlay;
+      let sleeves=ctx;
+      if (scene?.studio) {
+        scene.sheet=layer();
+        sleeves=scene.sheet.getContext('2d');
+        poster.style.visibility='hidden';
+        for (const node of scene.parts) node.style.visibility='visible';
+        await paintLayer(sleeves, root);
+        for (const node of scene.parts) node.style.visibility='hidden';
+      }
+      for (const placement of placements) paintCover(sleeves, placement);
       if (overlays.length) {
         // Keep the same layout for the transparent foreground, including
         // clipping, text metrics, rotations and the theme's stacking order.
@@ -189,24 +207,32 @@
         const headline = scene?.tape && poster.querySelector('.tape-headline');
         if (headline) {
           // Isolate the moving type so fixed marks and user annotations stay put.
-          scene.typeLayer = document.createElement('canvas');
-          scene.typeLayer.width=canvas.width; scene.typeLayer.height=canvas.height;
+          scene.typeLayer = layer();
           headline.style.visibility = 'visible';
           await paintLayer(scene.typeLayer.getContext('2d'), root);
           headline.style.visibility = 'hidden';
         }
-        for (const node of overlays) if (node !== headline) node.style.visibility = 'visible';
-        if (motion) {
-          overlay = document.createElement('canvas');
-          overlay.width=canvas.width; overlay.height=canvas.height;
+        const badges = scene?.studio ? overlays.filter(el=>el.matches('.poster-rating')) : [];
+        if (badges.length) {
+          for (const node of badges) node.style.visibility='visible';
+          await paintLayer(sleeves,root);
+          for (const node of badges) node.style.visibility='hidden';
         }
-        await paintLayer(motion ? overlay.getContext('2d') : ctx, root);
+        const fixed=overlays.filter(node=>node!==headline && !badges.includes(node));
+        if (fixed.length) {
+          for (const node of fixed) node.style.visibility='visible';
+          if (motion) overlay=layer();
+          await paintLayer(motion ? overlay.getContext('2d') : ctx, root);
+        }
       }
+      if (format==='preview') return await IssueMotion.preview(canvas,placements,scene,overlay);
       if (motion) return await IssueMotion.record(canvas,placements,scene,overlay);
       const mime = format === 'jpeg' ? 'image/jpeg' : 'image/png';
       return await new Promise((resolve, reject) => canvas.toBlob(blob => blob ? resolve(blob) : reject(new Error('图片编码失败')), mime, .94));
     } finally {
-      canvas.width = canvas.height = 0;
+      for (const surface of [canvas,overlay,scene?.sheet,scene?.typeLayer]) {
+        if (surface) surface.width=surface.height=0;
+      }
     }
   }
 
@@ -243,16 +269,18 @@
   // started from and the result is reported once.
   async function runExport(trigger = button) {
     if (running) return;
-    running = true; downloads.replaceChildren();
-    setBusy(trigger, '正在导出…');
+    const previewOnly = trigger===IssueMotion.previewButton;
+    running = true;
+    if (!previewOnly) downloads.replaceChildren();
+    setBusy(trigger, previewOnly ? '正在准备预览…' : '正在导出…');
     try {
-      const motion = trigger === IssueMotion.button;
-      const format = motion ? 'video' : document.getElementById('export-format').value;
+      const motion = previewOnly || trigger === IssueMotion.button;
+      const format = previewOnly ? 'preview' : motion ? 'video' : document.getElementById('export-format').value;
       const longEdge = motion ? 1600 : Number(document.getElementById('export-quality').value);
       const all = !motion && document.getElementById('export-scope').value === 'all';
       await document.fonts.ready;
       const {title, ratio, snapshots} = window.captureChartPages(all,motion);
-      if (motion && snapshots[0].layout.issue!=='front') throw new Error('请选择分级特刊');
+      if (motion && snapshots[0].layout.issue!=='front') throw new Error('请选择支持动态封面的特刊版式');
       let skipped = 0;
       const safeTitle = (title || '年度歌单').replace(/[<>:"/\\|?*\x00-\x1f]/g, '_').slice(0, 70);
       const files = [];
@@ -271,6 +299,7 @@
         const progress = `第 ${index + 1} / ${snapshots.length} 页`;
         setBusy(trigger, progress + '…');
         const blob = await rasterize(page.poster, ratio, longEdge, format, prepared.covers, artwork);
+        if (previewOnly) return;
         page.poster = null;
         files.push({name: motion ? `${safeTitle}-封面.${IssueMotion.extension}` : `${safeTitle}-${String(page.page).padStart(2, '0')}.${format === 'jpeg' ? 'jpg' : 'png'}`, blob});
       }
@@ -287,15 +316,17 @@
       const link = document.createElement('a'); link.href = downloadURL;
       link.download = all ? `${safeTitle}.zip` : files[0].name; link.textContent = '再次下载'; downloads.append(link); link.click();
       const result = motion ? '已生成 4 秒封面短视频。' : `已生成 ${files.length} 张图片，长边 ${longEdge} px。`;
-      showStatus(`${result}${skipped ? ` ${skipped} 张封面未取得，已保留空位。` : ''}`);
+      if (skipped) showStatus(`${result} ${skipped} 张封面未取得，已保留空位。`);
+      else showExportSuccess(result);
     } catch (error) {
-      const suggestion = trigger !== IssueMotion.button && document.getElementById('export-quality').value === '4800' ? '。可切换到 3200 px 或分批导出。' : '';
-      showStatus(`导出失败：${error.message || '请重试'}${suggestion}`, true);
+      const suggestion = !previewOnly && trigger !== IssueMotion.button && document.getElementById('export-quality').value === '4800' ? '。可切换到 3200 px 或分批导出。' : '';
+      showStatus(`${previewOnly ? '预览' : '导出'}失败：${error.message || '请重试'}${suggestion}`, true);
     } finally {
       clearBusy(trigger);
       running = false;
     }
   }
+  IssueMotion.previewButton.addEventListener('click', () => runExport(IssueMotion.previewButton));
   IssueMotion.button.addEventListener('click', () => runExport(IssueMotion.button));
   window.runExport = runExport;
   button.addEventListener('click', () => runExport(button));

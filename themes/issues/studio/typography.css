@@ -67,6 +67,9 @@
 [data-cover=digits].ratio--square .type-block { justify-content:center; }
 [data-cover=digits].ratio--square .type-field { flex:none; height:51%; }
 
+[data-cover=digits].ratio--portrait .type-dense .type-index { --size:calc(19cqh / var(--lines)); }
+[data-cover=digits].ratio--wide .type-dense .type-index { width:57%; }
+
 /* Three phrases, set between oversized parentheses on different baselines. */
 [data-cover=brackets] .type-block .poster-grid {
   --step:min(17cqw,calc(63cqh / var(--runs)));

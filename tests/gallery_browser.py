@@ -79,6 +79,12 @@ with sync_playwright() as pw:
             p.click('#tab-theme')
             for variant in ['01','02','03']:
                 p.click(f'[data-issue-theme="{variant}"]')
+                if variant=='02' and ratio=='portrait':
+                    assert p.evaluate("""()=>{
+                      const width=document.querySelector('.studio-stage').getBoundingClientRect().width;
+                      const covers=[...document.querySelectorAll('.studio-stage .poster-cover')].map(c=>c.getBoundingClientRect());
+                      return covers.length===12 && covers.every(c=>Math.abs(c.width-width/5)<1);
+                    }""")
                 for ranks in [False,True]:
                     p.evaluate("""r=>{const box=document.querySelector('#poster-ranks');if(box.checked!==r)box.click()}""",ranks)
                     result=p.evaluate(geometry)

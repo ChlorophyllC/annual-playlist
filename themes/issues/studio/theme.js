@@ -26,9 +26,9 @@
   ThemeRegistry.register({
     id:'studio', name:'Studio', caption:'原创设计特刊', kicker:'STUDIO  /  MUSIC',
     families:[{id:'gallery',label:'Gallery',variants:[
-      {id:'01',label:'摄影展墙',cover:'wall',palette:'paper',sequence:{size:7,includeFront:false}},
-      {id:'02',label:'棋盘日历',cover:'calendar',palette:'vermillion',sequence:{size:8,includeFront:true}},
-      {id:'03',label:'阶梯索引',cover:'steps',palette:'azure',sequence:{size:8,includeFront:false}}
+      {id:'01',label:'摄影展墙',cover:'wall',palette:'paper',motion:true,sequence:{size:7,includeFront:false}},
+      {id:'02',label:'棋盘日历',cover:'calendar',palette:'vermillion',motion:true,sequence:{size:8,includeFront:true}},
+      {id:'03',label:'阶梯索引',cover:'steps',palette:'azure',motion:true,sequence:{size:8,includeFront:false}}
     ]},StudioOrbit.family,StudioTypography.family],
     palettes:colors.map(([id,name,bg,ink,line]) => ({
       id,name,bg,ink,line,panel:bg,face:ink,accent:id==='night' ? '#4e4099' : line
@@ -118,9 +118,14 @@
           Object.assign(card.style,{left:x+'%',top:y+'%',width:'min('+w+'cqw,'+h+'cqh)'});
         });
       } else if (variant.cover === 'calendar') {
+        // Two five-entry bands fit a portrait page. The last pair in the
+        // top row reads down, leaving a fifth square for the record mark.
+        const five=ratio==='portrait' && cards.length>=11;
+        if (five) grid.classList.add('calendar-five');
         cards.forEach((card,i) => {
           if (format.continuous) GallerySheets.calendarCredit(card);
-          if (Math.floor(i / format.columns)%2) card.classList.add('reverse');
+          if (five && i%5===2) card.classList.add('down');
+          if (five ? i%5>=3 : Math.floor(i / format.columns)%2) card.classList.add('reverse');
         });
       } else {
         cards.forEach((card,i) => {
