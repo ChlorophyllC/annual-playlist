@@ -204,25 +204,30 @@ with sync_playwright() as pw:
         page.click('#tab-layout')
         select(page,'poster-info','caption')
         select(page,'poster-per-page','16')
-        assert page.locator('.film-strip').count()==0  # seamless
+        assert page.locator('.film-grid').count()==0  # seamless
         select(page,'poster-gap','auto')
         for ratio in ['wide','square','portrait']:
             select(page,'poster-ratio',ratio)
             assert page.evaluate('''() => {
               const strips = [...document.querySelectorAll('.film-strip')];
+              const grid = document.querySelector('.film-grid').getBoundingClientRect();
               const rows = new Set([...document.querySelectorAll('.poster-item')]
                 .map(el => el.getBoundingClientRect().top));
               return strips.length === rows.size && strips.length >= 2 && strips.every((el,i) => {
                 const box = el.getBoundingClientRect();
-                return rows.has(box.top) && box.height > 0 &&
+                return rows.has(box.top) && box.height > 0 && Math.abs(box.width - grid.width) < 0.1 &&
                   getComputedStyle(el).getPropertyValue('--edge').trim() === (i%2 ? '100%' : '0%') &&
                   (!i || strips[i-1].getBoundingClientRect().bottom < box.top);
               });
             }'''), ratio
-        for _ in range(6):
+        assert page.locator('.poster--autumn .theme-decoration').count()==4
+        # With six columns the second row ends after its fourth frame.
+        select(page,'poster-ratio','square')
+        select(page,'poster-per-page','30')
+        for _ in range(3):
             page.click('#page-next')
-        assert page.locator('.poster-item').count()==4
-        assert page.locator('.film-strip').count()==1
+        assert page.locator('.film-grid .poster-item').count()==10
+        assert page.locator('.film-strip').count()==2
         select(page,'poster-info','list')
-        assert page.locator('.film-strip').count()==0
-        print('PASS',engine,'seasonal lists and alternating film strips, including partial page',flush=True)
+        assert page.locator('.film-grid').count()==0
+        print('PASS',engine,'seasonal lists and continuous film strips, including partial page',flush=True)

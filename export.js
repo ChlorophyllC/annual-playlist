@@ -90,7 +90,7 @@
         if (!(width > 0 && height > 0 && img.naturalWidth && img.naturalHeight)) {
           throw new Error('无法绘制封面 ' + img.dataset.entry);
         }
-        return {img, width, height, fit:css.objectFit,
+        return {img, width, height, fit:css.objectFit, round:img.parentElement.classList.contains('round-cover'),
           x:matrix ? rect.left - origin.left + rect.width / 2 : left + width / 2,
           y:matrix ? rect.top - origin.top + rect.height / 2 : top + height / 2,
           angle:matrix ? Math.atan2(matrix.b, matrix.a) : 0};
@@ -102,7 +102,7 @@
     }
   }
 
-  function paintCover(ctx, {img, width, height, fit, x, y, angle}) {
+  function paintCover(ctx, {img, width, height, fit, x, y, angle, round}) {
     const iw = img.naturalWidth, ih = img.naturalHeight;
     const factor = (fit === 'contain' ? Math.min : Math.max)(width / iw, height / ih);
     const w = iw * factor, h = ih * factor;
@@ -110,7 +110,8 @@
     ctx.translate(x, y);
     if (angle) ctx.rotate(angle);
     ctx.beginPath();
-    ctx.rect(-width / 2, -height / 2, width, height);
+    if (round) ctx.ellipse(0, 0, width / 2, height / 2, 0, 0, 2 * Math.PI);
+    else ctx.rect(-width / 2, -height / 2, width, height);
     ctx.clip();
     ctx.drawImage(img, -w / 2, -h / 2, w, h);
     ctx.restore();
@@ -161,7 +162,7 @@
     root.lang = 'zh-CN';
     root.style.cssText = `width:${width}px;height:${height}px;container-type:inline-size;transform-origin:top left;transform:scale(${longEdge / 1600})`;
     const style = document.createElement('style');
-    style.textContent = [...document.getElementById('poster-style').sheet.cssRules].map(rule => rule.cssText).join('\n');
+    style.textContent = ThemeRegistry.posterCSS();
     root.append(style, poster);
     // Decoding the outer SVG does not guarantee that WebKit has painted
     // nested cover images. Use the decoded originals directly on the canvas.

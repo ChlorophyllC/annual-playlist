@@ -1,0 +1,4 @@
+interface:
+  display_name: "年度歌单主题开发"
+  short_description: "创建和维护年度歌单主题，检查多种画幅、工程兼容及高清导出"
+  default_prompt: "使用 $annual-playlist-theme 为年度歌单添加特刊版式，并验证预览和导出。"

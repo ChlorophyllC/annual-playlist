@@ -78,6 +78,7 @@
       for(const item of payload.playlist.items)saveImage(item.album,'cover','sourceCover');
       for(const cover of Object.values(payload.playlist.coverOverrides||{}))saveImage(cover,'data','source');
       saveImage(payload.design,'issueLogo');
+      for (const pub of Object.values(payload.design.publications || {})) saveImage(pub,'issueLogo');
       saveImage(payload.playlist,'basicBackground');
       payload.assetCount=assetCount;
       files.unshift(['project.json',JSON.stringify(payload)]);
@@ -103,6 +104,9 @@
         for(const cover of Object.values(payload.playlist?.coverOverrides||{}))cover.data=restoreImage(cover.data);
         if (payload.playlist?.basicBackground) payload.playlist.basicBackground=restoreImage(payload.playlist.basicBackground);
         if (payload.design?.issueLogo) payload.design.issueLogo=restoreImage(payload.design.issueLogo);
+        for (const pub of Object.values(payload.design?.publications || {})) {
+          if (pub?.issueLogo) pub.issueLogo=restoreImage(pub.issueLogo);
+        }
         await window.loadProjectState(validate(payload));showStatus(`工程已恢复，${payload.assetCount||0} 张自定义图片已载入；在线封面按原链接加载。`);
       } else throw new Error('请导入当前版本的工程 ZIP 文件');
     }catch(error){showStatus(`导入失败：${error.message}`,true);}finally{input.value='';input.disabled=false;clearBusy(importLabel);}

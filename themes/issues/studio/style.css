@@ -1,0 +1,171 @@
+.poster--studio:is(.issue-front,.issue-sheet),.poster--studio.issue-lead .poster-cover-slot { background:var(--issue-bg); }
+.poster--studio .issue-mark { display:none; }
+.poster--studio:is(.issue-front,.issue-sheet) .issue-mast { font:500 1.5cqw/1.25 var(--label); letter-spacing:0; border-width:.13cqw; }
+.poster--studio:is(.issue-front,.issue-sheet) .issue-brand strong { font:700 2.4cqw/1.1 var(--label); letter-spacing:-.055em; }
+.poster--studio:is(.issue-front,.issue-sheet) .poster-footer { border-width:.13cqw; margin-top:1.4cqw; }
+.poster--studio:is(.issue-front,.issue-sheet) .poster-title { font:600 1.65cqw/1.2 var(--label); }
+.studio-stage { flex:1; min-height:0; position:relative; container-type:size; }
+.studio-stage .poster-grid { position:absolute; inset:0; display:block; }
+.studio-headline { position:absolute; top:0; left:0; width:65%; height:30%; z-index:1; color:var(--custom-accent,var(--issue-face)); }
+.studio-headline svg { display:block; width:100%; height:100%; fill:currentColor; }
+.studio-stage .issue-number {
+  position:absolute; right:0; bottom:0; max-width:49%; font:italic 13cqw/1.1 var(--display);
+  letter-spacing:-.055em; overflow:hidden; white-space:nowrap; text-overflow:ellipsis; padding-right:.8cqw;
+}
+.studio-stage .poster-item { position:absolute; }
+.studio-stage .poster-cover-slot { aspect-ratio:1; flex:none; }
+.studio-stage .poster-cover-slot>.poster-cover { width:100%; height:100%; inset:0; }
+.studio-stage .poster-caption { display:flex; gap:.6cqw; padding-top:.36cqw; align-items:baseline; }
+.studio-stage .poster-caption .poster-song { display:none; }
+.studio-stage .poster-caption .poster-artist { font:500 1.42cqw/1.25 var(--label); opacity:1; min-width:0; }
+.poster--studio .studio-stage .poster-caption .poster-rank[contenteditable] {
+  font:500 1.36cqw/1.25 var(--label); color:var(--issue-line); letter-spacing:0;
+}
+.ratio--wide .studio-stage .poster-caption :is(.poster-artist,.poster-rank[contenteditable]) { font-size:1cqw; }
+.ratio--wide[data-cover=wall] .studio-headline { width:46%; height:43%; }
+.ratio--wide[data-cover=wall] .studio-stage .issue-number { left:38%; bottom:1%; max-width:12%; }
+[data-cover=calendar] .studio-headline { width:100%; height:17%; }
+[data-cover=calendar] .studio-stage .poster-grid {
+  display:grid; top:19%; gap:0; place-content:center;
+  --square:min(calc(100cqw / (2 * var(--columns))),calc(81cqh / var(--rows)));
+  grid-template-columns:repeat(var(--columns),calc(2 * var(--square)));
+  grid-template-rows:repeat(var(--rows),var(--square));
+}
+[data-cover=calendar] .studio-stage .poster-item { position:static; flex-direction:row; }
+[data-cover=calendar] .studio-stage .poster-item.reverse { flex-direction:row-reverse; }
+[data-cover=calendar] .studio-stage .poster-cover-slot { width:50%; }
+[data-cover=calendar] .studio-stage .poster-caption {
+  width:50%; flex-direction:column; align-items:stretch; padding:5%; gap:2%;
+  background:color-mix(in srgb,var(--issue-ink) 4%,transparent);
+}
+[data-cover=calendar] .studio-stage .poster-caption .poster-rank[contenteditable] { font-size:calc(.22 * var(--square)); font-weight:400; letter-spacing:-.06em; }
+[data-cover=calendar] .studio-stage .poster-song { display:block; margin-top:auto; font:700 calc(.11 * var(--square))/1.24 var(--label); }
+[data-cover=calendar] .studio-stage .poster-artist { font-size:calc(.088 * var(--square)); }
+[data-cover=steps] .studio-headline { left:auto; right:0; width:46%; height:28%; }
+[data-cover=steps] .studio-stage .poster-grid {
+  display:grid; gap:0; justify-content:center; align-content:center;
+  --cell:min(calc(100cqw / var(--columns)),calc(100cqh / var(--rows)));
+  grid-template-columns:repeat(var(--columns),var(--cell));
+  grid-template-rows:repeat(var(--rows),var(--cell));
+}
+[data-cover=steps] .studio-stage .poster-item { position:relative; padding:.24cqw; }
+[data-cover=steps] .studio-stage .poster-caption { padding:.22cqw 0 0; }
+[data-cover=steps] .studio-stage .poster-cover-slot { flex:1; align-self:center; height:0; }
+[data-cover=steps] .studio-stage .poster-cover-slot>.poster-cover { width:min(100cqh,100cqw); height:min(100cqh,100cqw); inset:auto; }
+[data-cover=steps] .studio-stage .issue-number { left:0; right:auto; text-align:left; font:600 9cqw/1.1 var(--label); --year-size:9cqw; }
+.ratio--wide[data-cover=steps] .studio-stage .issue-number { max-width:26%; }
+.ratio--portrait[data-cover=steps] .studio-headline { width:37%; height:29%; }
+.poster--studio .studio-stage .issue-number { font-size:min(var(--year-size,13cqw),calc(var(--year-room,44cqw) / var(--year-width,3))); }
+.ratio--wide[data-cover=steps] .studio-stage .issue-number { --year-size:5cqw; --year-room:24cqw; }
+.ratio--wide[data-cover=wall] .studio-stage .issue-number { --year-size:3.1cqw; --year-room:11cqw; }
+
+/* Continuous edition. The opener retains its original scale and spacing. */
+.poster--studio.issue-sheet { color:var(--issue-ink); }
+.issue-sheet .poster-head { margin:0; }
+.issue-sheet .poster-title { max-width:46%; }
+.gallery-sheet { flex:1; min-height:0; container-type:size; position:relative; }
+.gallery-sheet .poster-grid { position:absolute; inset:0; display:block; }
+.gallery-sheet .issue-range, .gallery-sheet .gallery-end {
+  display:block; position:absolute; left:0; top:0; max-width:42%; padding-right:.6cqw;
+  font:italic calc(13cqw * var(--range-scale,1))/1.12 var(--display); letter-spacing:-.045em; color:var(--custom-accent,var(--issue-face));
+}
+.gallery-sheet .at-right { left:auto; right:0; text-align:right; }
+.gallery-sheet .gallery-end {
+  top:auto; bottom:0; max-width:17%; overflow:hidden; white-space:nowrap; text-overflow:ellipsis;
+  font-size:9cqw;
+}
+.gallery-sheet .gallery-end:not(.at-right) { left:40%; }
+.gallery-sheet .poster-caption :is(.poster-song,.poster-artist)[contenteditable]:not(:focus),
+.gallery-continuous[data-cover=calendar] .studio-stage .poster-caption :is(.poster-song,.poster-artist)[contenteditable]:not(:focus) {
+  white-space:normal; overflow-wrap:anywhere;
+}
+.gallery-sheet .poster-song { font:600 1.84cqw/1.16 var(--label); letter-spacing:-.022em; }
+.gallery-sheet .poster-artist { font:400 1.52cqw/1.25 var(--label); margin-top:.14em; }
+.gallery-sheet .poster-caption .poster-rank[contenteditable] {
+  font:500 1.45cqw/1.24 var(--label); color:var(--issue-line); letter-spacing:0;
+}
+[data-cover=wall] .gallery-sheet .poster-item { position:absolute; }
+[data-cover=wall] .gallery-sheet .poster-cover-slot {
+  width:var(--art-width); max-height:var(--art-width); place-items:start;
+}
+[data-cover=wall] .gallery-sheet .poster-cover-slot>.poster-cover {
+  width:min(100cqw,100cqh); height:min(100cqw,100cqh); inset:0;
+}
+[data-cover=wall] .gallery-sheet .poster-caption {
+  display:grid; grid-template-columns:auto 1fr; align-items:baseline; column-gap:.78cqw; padding-top:.7cqw;
+}
+[data-cover=wall] .gallery-sheet .poster-rank { grid-row:1/3; }
+[data-cover=wall] .gallery-sheet .poster-artist { grid-column:2; }
+.ratio--wide[data-cover=wall] .gallery-sheet .issue-range { font-size:calc(9cqw * var(--range-scale)); max-width:30%; }
+.ratio--wide .gallery-sheet .poster-song { font-size:1.19cqw; }
+.ratio--wide .gallery-sheet .poster-artist,
+.ratio--wide .gallery-sheet .poster-caption .poster-rank[contenteditable] { font-size:1cqw; }
+.ratio--wide[data-cover=wall] .gallery-sheet .poster-caption { padding-top:.38cqw; column-gap:.48cqw; }
+
+/* Two runs of adjacent picture / caption pairs, with a deliberate offset. */
+[data-cover=calendar] .gallery-sheet .poster-grid {
+  --unit:min(19cqw,18cqh);
+  display:flex; flex-direction:column; justify-content:space-evenly; gap:0;
+}
+[data-cover=calendar] .gallery-sheet .issue-range {
+  position:static; font:700 calc(min(13cqw,14cqh) * var(--range-scale))/1.22 var(--label); max-width:100%; letter-spacing:-.085em;
+}
+.calendar-run { display:grid; grid-template-columns:repeat(2,calc(2 * var(--unit))); align-self:start; }
+.calendar-run.far { align-self:end; }
+.calendar-run .poster-item { height:var(--unit); flex-direction:row; }
+.calendar-run .reverse { flex-direction:row-reverse; }
+.calendar-run .poster-caption {
+  background:color-mix(in srgb,var(--issue-ink) 4%,transparent); width:50%; padding:4.5%;
+  display:flex; flex-direction:column; gap:1%;
+}
+.gallery-sheet .calendar-run .poster-caption .poster-rank[contenteditable] {
+  font-size:calc(.23 * var(--unit)); line-height:1; letter-spacing:-.065em; font-weight:400;
+}
+.gallery-sheet .calendar-run .poster-song { font-size:calc(.105 * var(--unit)); margin-top:auto; }
+.gallery-sheet .calendar-run .poster-artist { font-size:calc(.087 * var(--unit)); }
+[data-cover=calendar] :is(.studio-stage,.calendar-run) .poster-caption.long-credit {
+  --available:var(--square,var(--unit)); padding:3.5%; gap:0;
+}
+[data-cover=calendar] .poster-caption.long-credit .poster-rank[contenteditable] { font-size:calc(.16 * var(--available)); }
+[data-cover=calendar] .poster-caption.long-credit .poster-song { font-size:calc(.098 * var(--available) * var(--fit)); }
+[data-cover=calendar] .poster-caption.long-credit .poster-artist { font-size:calc(.084 * var(--available) * var(--fit)); }
+[data-cover=calendar].ratio--wide .gallery-sheet .poster-grid { --unit:min(11.6cqw,26cqh); flex-direction:row; justify-content:space-between; }
+[data-cover=calendar].ratio--wide .gallery-sheet .issue-range { position:absolute; top:0; left:auto; right:0; font-size:calc(10cqw * var(--range-scale)); }
+[data-cover=calendar].ratio--wide .gallery-sheet .poster-grid:has(.calendar-run.far:first-of-type) .issue-range { left:0; right:auto; }
+
+[data-cover=calendar] .gallery-sheet .short-run { --unit:min(23cqw,28cqh); }
+[data-cover=calendar].ratio--wide .gallery-sheet .short-run { --unit:min(15cqw,40cqh); }
+[data-cover=calendar].ratio--wide .gallery-sheet .poster-grid.short-run:has(.far) { justify-content:flex-end; }
+[data-cover=calendar].ratio--wide .short-run .calendar-run { align-self:center; }
+
+/* Stairs cut across the page, leaving a quiet, ordered key below the images. */
+[data-cover=steps] .gallery-sheet .poster-grid { display:flex; flex-direction:column; justify-content:space-evenly; gap:2cqh; }
+.steps-trail {
+  position:relative; flex:1; display:grid; container-type:size; place-content:center;
+  grid-template-columns:repeat(5,min(19.5cqw,18cqh)); grid-template-rows:repeat(4,min(19.5cqw,18cqh));
+}
+.steps-trail .poster-item { position:relative; padding:.25cqw; }
+.steps-trail .issue-range {
+  left:auto; top:1%; right:0; max-width:38%; font:700 calc(min(10cqw,19cqh) * var(--range-scale))/1.22 var(--label);
+  letter-spacing:-.08em;
+}
+.steps-trail.ascending .issue-range { top:auto; bottom:1%; }
+.step-rank { font:500 1.3cqw/1 var(--label); align-self:flex-start; margin-top:.25cqw; }
+.steps-list {
+  display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:0 5cqw;
+  grid-template-rows:repeat(var(--lines),auto); grid-auto-flow:column; padding-bottom:1.5cqh;
+}
+.steps-list .poster-caption {
+  display:flex; gap:1cqw; align-items:baseline; border-top:.1cqw solid currentColor; padding:.7cqw 0;
+}
+.steps-list .poster-caption .poster-artist { margin:0 0 0 auto; text-align:right; }
+.steps-list .poster-caption .poster-rank { flex:none; }
+.ratio--wide .steps-trail {
+  grid-template-columns:repeat(7,min(14cqw,30cqh)); grid-template-rows:repeat(2,min(14cqw,30cqh));
+}
+.ratio--wide .steps-trail .issue-range { font-size:calc(8.6cqw * var(--range-scale)); }
+.ratio--wide .step-rank { font-size:.88cqw; }
+.ratio--wide .steps-list .poster-caption { padding:.42cqw 0; }
+.steps-trail.short-trail {
+  grid-template-columns:repeat(4,min(24cqw,24cqh)); grid-template-rows:repeat(3,min(24cqw,24cqh));
+}

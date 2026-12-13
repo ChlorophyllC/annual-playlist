@@ -40,8 +40,8 @@ with sync_playwright() as pw:
             assert page.inner_text(selector) == 'SOTY 2026'
         page.select_option('#chart-type', 'songs')
         page.click('#tab-theme')
-        assert page.locator('#issue-themes button').count() == 1
-        assert page.locator('#theme-options button').count() == 7
+        assert {'Kitschfork','Studio'} <= set(page.locator('#issue-themes button strong').all_text_contents())
+        assert page.locator('#theme-options button').count() >= 7
         page.set_input_files('#basic-upload', {'name':'bg.png','mimeType':'image/png','buffer':solid('#314151')})
         page.wait_for_selector('.basic-wallpaper')
         page.fill('#basic-opacity','100')

@@ -20,8 +20,9 @@ function buildPoster({
   const start = format.start ?? page * count;
   const front = format.issue === 'front', indexPage = format.issue === 'index';
   const artImage = (className, src) => { const image = new Image(); image.className = `theme-art ${className}`; image.alt = ''; image.decoding = 'sync'; image.draggable = false; image.src = src; return image; };
-  const config = window.THEMES?.[selectedTheme];
-  const theme = {id:selectedTheme, ...config};
+  const local = selectedTheme === 'local' ? state.localTheme : null;
+  const config = ThemeRegistry.catalog[local?.base || selectedTheme];
+  const theme = {...config, id:selectedTheme};
   const artwork = config?.artwork && state.art !== 'text' ? config.artwork : null;
   const framed = theme.id === 'gallery' && state.galleryVariant === 'framed';
   const poster = text('article', `poster poster--${theme.id} ratio--${state.ratio} covers--${state.coverMode}${framed ? ' poster--framed' : ''}${format.issue || state.labels || state.art === 'text' ? '' : ' hide-labels'}${state.art === 'text' ? ' poster-text-only' : ''}`, '');
@@ -32,7 +33,9 @@ function buildPoster({
     poster.style.setProperty('--gallery-gap', clamp(layout.gap, .6, 3, 1.6) + 'cqw');
     poster.style.setProperty('--gallery-size', clamp(layout.size, 85, 130, 100) / 100);
   }
-  const numbered = !front && state.showRanks !== false;
+  const captions = !front || theme.frontCaptions;
+  const allowRating = !indexPage && (!front || (format.includeFront && issueThemeFor(state).frontRatings));
+  const numbered = captions && state.showRanks !== false;
   if (!numbered) poster.classList.add('no-ranks');
   if (format.mosaic) poster.classList.add('poster-mosaic');
   if (format.list) poster.classList.add(format.below ? 'list-below' : 'list-right');
@@ -47,7 +50,12 @@ function buildPoster({
     const scale = Math.min(1, 6 / format.columns, (state.ratio === 'wide' ? 4 : 7) / format.rows);
     poster.style.setProperty('--caption-scale', scale);
   }
-  const custom = state.themeOptions?.[theme.id] || {};
+  if (local) {
+    poster.classList.add('poster--'+local.base);
+    poster.style.setProperty('--paper',local.paper);
+    theme.kicker = local.kicker;
+  }
+  const custom = local || state.themeOptions?.[theme.id] || {};
   if (custom.font) poster.classList.add(`font-${custom.font}`);
   if (custom.ink) poster.style.setProperty('--ink', custom.ink);
   if (custom.accent) poster.style.setProperty('--accent', custom.accent);
@@ -67,7 +75,7 @@ function buildPoster({
   title.style.fontSize = titleSize(title.textContent);
   const subtitle = text('div', 'poster-subtitle', '');
   subtitle.append(editable('span', '', `${items.length} ${albumMode ? 'ALBUMS' : 'TRACKS'}`, 'count', '作品数量文案'), editable('span', 'poster-separator', ' / ', 'separator', '分隔文字'), editable('span', '', 'MY YEAR IN MUSIC', 'signature', '署名', value => { state.signature = value; $('poster-signature').value = value; }));
-  head.append(editable('div', 'poster-kicker', theme.kicker, 'kicker', '页眉'), title, subtitle);
+  head.append(editable('div', 'poster-kicker', theme.kicker, local ? 'local:kicker:' + local.kicker : 'kicker', '页眉'), title, subtitle);
   const grid = text('div', 'poster-grid', '');
   const pageItems = items.slice(start, start + count);
   // Anchor each strip to its existing grid track, including a partial last row.
@@ -118,7 +126,7 @@ function buildPoster({
     if (artwork?.ornament) { const source = artwork.ornament(rank); if (source) frame.append(artImage('theme-art-ornament', source)); }
     (artwork?.layers || []).forEach(layer => ({card, slot, frame}[layer.parent] || frame).append(text('span', `theme-art-layer ${layer.className}`, '')));
     const rankInCaption = format.issue || state.art === 'text' || (!format.mosaic && (artwork?.rankInCaption || framed));
-    const badge = !front && !indexPage && ratingNode(item, albumMode, state.art === 'text', format.list);
+    const badge = allowRating && ratingNode(item, albumMode, state.art === 'text', format.list);
     const caption = text('figcaption', 'poster-caption', '');
     if (numbered && !format.list) (rankInCaption ? caption : frame).append(rankNode);
     if (badge && !format.list) frame.append(badge);
@@ -159,19 +167,19 @@ function buildPoster({
         directory.append(line);
       } else caption.append(title, artist);
     }
-    if (format.issue && !front && !indexPage) {
+    if (format.issue && !front && !indexPage && !format.continuous) {
       const note = review(itemKey);
       if (typeof note === 'string' && note.trim()) caption.append(editable('p', 'issue-review', note.trim(), itemKey + ':review', '短评', null, {limit:40}));
     }
     slot.append(frame);
     card.title = `${numbered ? rank + '. ' : ''}${name}${albumMode ? ` · 歌单内 ${item.tracks.length} 首：${item.tracks.map(track => track.name).join(' / ')}` : ''}`;
     if (!indexPage) card.append(slot);
-    if (!format.mosaic && !front) card.append(caption);
+    if (!format.mosaic && captions) card.append(caption);
     grid.append(card);
   });
   const footer = text('div', 'poster-footer', '');
   const imprint = {vinyl:'LP   /   33 ⅓ RPM     •     HIGH FIDELITY', swiss:'MUSIC SELECTION    /    CHART SERIES'};
-  footer.append(editable('span', '', imprint[theme.id] || 'SELECTED WITH LOVE', 'footer', '页脚'), editable('span', '', `${String(page + 1).padStart(2, '0')} / ${String(pages).padStart(2, '0')}`, `page:${page}`, '当前页码文案'));
+  footer.append(editable('span', '', imprint[local?.base || theme.id] || 'SELECTED WITH LOVE', 'footer', '页脚'), editable('span', '', `${String(page + 1).padStart(2, '0')} / ${String(pages).padStart(2, '0')}`, `page:${page}`, '当前页码文案'));
   poster.append(head, format.mosaic ? sheet : grid, footer);
   if (theme.id === 'basic') {
     const paper = state.basicColor || '#f7f7f5';
@@ -185,7 +193,8 @@ function buildPoster({
     }
   }
   if (theme.id === 'chroma') CoverColors.decorate(poster,footer,pageItems,text);
-  if (theme.id === 'annual') {
+  if (ThemeRegistry.isIssue(theme.id)) {
+    poster.classList.add('poster--annual');
     composeIssue({poster, head, grid, footer, state, format, total:items.length, albumMode, text, page, pages, editable, headline, editHeadline});
   }
   // Apply theme decorations using new theme system

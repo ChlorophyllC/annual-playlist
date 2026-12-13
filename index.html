@@ -15,8 +15,12 @@
       document.documentElement.dataset.theme = saved === 'auto' ? (hour >= 6 && hour < 18 ? 'light' : 'dark') : saved;
     })();
   </script>
-  <link rel="stylesheet" href="app.css?v=studio-06" />
-  <link rel="stylesheet" id="poster-style" href="poster.css?v=studio-06" />
+  <link rel="stylesheet" href="app.css?v=type-01" />
+  <link rel="stylesheet" id="poster-style" href="poster.css?v=themes-01" />
+  <link rel="stylesheet" data-poster-style href="themes/issues/kitschfork/style.css?v=themes-01">
+  <link rel="stylesheet" data-poster-style href="themes/issues/studio/style.css?v=gallery-02">
+  <link rel="stylesheet" data-poster-style href="themes/issues/studio/orbit.css?v=orbit-01">
+  <link rel="stylesheet" data-poster-style href="themes/issues/studio/typography.css?v=type-01">
 </head>
 <body>
   <section id="welcome" class="welcome" hidden aria-labelledby="welcome-title">
@@ -131,14 +135,17 @@
           <h3 class="group-label">年度特刊</h3>
           <div id="issue-themes"></div>
           <div id="issue-options" hidden>
+            <div id="issue-families" role="group" aria-label="设计分类" hidden></div>
             <span class="season-label" id="issue-theme-label">子主题</span>
             <div id="issue-variants" role="group" aria-labelledby="issue-theme-label"></div>
             <div id="issue-cover-type">封面类型 <strong></strong></div>
             <label for="issue-mode">分页方式</label>
             <select id="issue-mode">
+              <option value="continuous" hidden>连续海报 · 沿用封面风格</option>
               <option value="auto">分级特刊 · 封面到索引</option>
               <option value="fixed">常规排版 · 自定每页数量</option>
             </select>
+            <p class="hint" id="issue-sequence-hint" hidden></p>
             <div id="issue-colors">
               <span class="season-label" id="issue-color-name">特刊配色</span>
               <div id="issue-swatches" role="group" aria-labelledby="issue-color-name"></div>
@@ -199,6 +206,15 @@
             <div class="color-pickers"><label>底色<input id="editorial-bg" type="color" value="#ddf23b"></label><label>强调色<input id="editorial-accent" type="color" value="#da2578"></label></div>
             <button id="pick-color" class="ghost" type="button" hidden>从屏幕取强调色</button>
           </div>
+          <h3 class="group-label">本地主题</h3>
+          <div id="local-choice"></div>
+          <details id="local-import">
+            <summary>导入主题 JSON</summary>
+            <p class="hint">仅在本机读取，随工程保存。每个工程保留一款本地主题，再次导入会替换它。</p>
+            <a href="themes/community/example.json" download="night-flight.json">下载示例 JSON</a>
+            <input id="local-file" type="file" aria-label="导入本地主题" accept=".json,application/json">
+            <p id="local-message" class="hint" role="status"></p>
+          </details>
           <div id="custom-design" class="custom-design">
             <label for="custom-font">自定义字体</label>
             <select id="custom-font"><option value="">主题默认</option><option value="serif">衬线 · Georgia</option><option value="sans">无衬线 · Arial</option><option value="mono">等宽 · ui-monospace</option></select>
@@ -416,20 +432,28 @@
   <script src="assets.js"></script>
   <script>window.ANNUAL_PLAYLIST_ANALYTICS_TOKEN = '9af46092addc4ee9a75877b8e319dee3';</script>
   <script src="analytics.js"></script>
-  <script src="themes.js?v=studio-06"></script>
+  <script src="themes/registry.js?v=gallery-02"></script>
+  <script src="themes/regular/catalog.js?v=themes-01"></script>
+  <script src="themes/issues/kitschfork/theme.js?v=themes-01"></script>
+  <script src="themes/issues/studio/gallery.js?v=gallery-02"></script>
+  <script src="themes/issues/studio/orbit.js?v=orbit-01"></script>
+  <script src="themes/issues/studio/typography.js?v=type-01"></script>
+  <script src="themes/issues/studio/theme.js?v=type-01"></script>
+  <script src="themes/community/local.js?v=themes-01"></script>
+  <script src="themes.js?v=themes-01"></script>
   <script src="albums.js"></script>
   <script src="sorting.js"></script>
-  <script src="layout.js?v=studio-06"></script>
-  <script src="issue.js?v=studio-06"></script>
-  <script src="chroma.js?v=studio-06"></script>
-  <script src="poster.js?v=studio-06"></script>
-  <script src="view.js?v=studio-06"></script>
-  <script src="design.js?v=studio-06"></script>
+  <script src="layout.js?v=gallery-02"></script>
+  <script src="issue.js?v=type-01"></script>
+  <script src="chroma.js?v=themes-01"></script>
+  <script src="poster.js?v=orbit-01"></script>
+  <script src="view.js?v=themes-01"></script>
+  <script src="design.js?v=orbit-01"></script>
   <script src="app.js"></script>
-  <script src="motion.js?v=studio-06"></script>
-  <script src="export.js?v=studio-06"></script>
+  <script src="motion.js?v=themes-01"></script>
+  <script src="export.js?v=orbit-01"></script>
   <script src="text-export.js"></script>
-  <script src="project.js?v=studio-06"></script>
+  <script src="project.js?v=themes-01"></script>
   <script src="manual.js"></script>
 </body>
 </html>
