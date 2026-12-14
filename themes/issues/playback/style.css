@@ -41,7 +41,23 @@
 .pb-shell .pb-jewel svg{filter:drop-shadow(0 .17cqw #0005)}
 .pb-shell .pb-grip{position:absolute;right:.63cqw;bottom:.67cqw;width:4cqw;aspect-ratio:1;clip-path:polygon(100% 0,100% 100%,0 100%);background:repeating-linear-gradient(135deg,#aaa 0 .29cqw,#eee .33cqw .55cqw,transparent .58cqw 1.2cqw)}
 .pb-shell .pocket{background:radial-gradient(ellipse 100% 80% at 18% 8%,#fcfcfc,#edf0f4 55%,#d5dae1);--metal:#87bfde;--key:#8d939a;--plastic:#f8f8f8}
-.pb-shell .pb-nano{position:absolute;left:9.5%;width:81%;top:8.85%;height:81.65%;border-radius:8.1cqw;isolation:isolate;background:linear-gradient(96deg,#fff2,transparent 12%,#fff2 43%,#0001 97%),linear-gradient(90deg,#768088,#e4e9ed 10%,#a8b1b9 73%,#eceef0 95%,#596167);box-shadow:0 .45cqw .11cqw #656b71,0 .83cqw .12cqw #dfe1e2,0 1.16cqw .12cqw #63646a,.37cqw 1.4cqw 1.27cqw #1a232f66,1.9cqw 4.5cqw 6cqw #27384954,4.9cqw 8.8cqw 13cqw #34496124}
+/* Position the rim and cast shadow as shapes. WebKit reverses vertical
+   shadow offsets and clips their blur when drawing SVG into a canvas. */
+.pb-shell .pocket::before,.pb-shell .pocket::after,.pb-shell .pb-nano {
+  position:absolute;left:9.5%;width:81%;top:8.85%;height:81.65%;border-radius:8.1cqw;
+}
+.pb-shell .pocket::before,.pb-shell .pocket::after {
+  content:"";pointer-events:none;box-sizing:border-box;
+}
+.pb-shell .pocket::before {
+  z-index:-2;left:11.5%;top:14%;width:79%;height:77.2%;
+  box-shadow:0 0 5cqw .65cqw #27384963,0 0 12cqw 1.4cqw #34496133;
+}
+.pb-shell .pocket::after {
+  z-index:-1;margin-top:1.16cqw;border:.29cqw solid #63646a;background:#656b71;
+  box-shadow:inset 0 0 0 .4cqw #dfe1e2,0 0 1.27cqw #1a232f66;
+}
+.pb-shell .pb-nano{isolation:isolate;background:linear-gradient(96deg,#fff2,transparent 12%,#fff2 43%,#0001 97%),linear-gradient(90deg,#768088,#e4e9ed 10%,#a8b1b9 73%,#eceef0 95%,#596167)}
 .pb-shell .pb-nano:before{content:"";position:absolute;inset:0;z-index:-2;border-radius:inherit;background:var(--grain),linear-gradient(90deg,#0c223f40,transparent 1.5%,#fff3 3%,transparent 9%,transparent 91%,#091e3a1a 97%,#fff6 98.6%,#1a283d73),linear-gradient(148deg,#ffffff57 1%,#ffffff0a 56%,#21325418 96%),var(--metal);box-shadow:inset .33cqw .55cqw .52cqw #fff9,inset -.18cqw -.5cqw .36cqw #18253469,inset 0 0 0 .18cqw #4b565f80,inset 0 0 0 .4cqw #ffffff45,inset 0 -.97cqw .73cqw #fff5,inset 0 -1.7cqw 2.2cqw #0c1c302b}
 .pb-shell .pb-nano:after{content:"";position:absolute;top:0;left:10%;width:80%;height:.52cqw;background:linear-gradient(90deg,transparent,#fff8 18%,#fff2 80%,transparent)}
 .pb-shell .pb-glass{position:absolute;top:6.5cqw;left:6.65cqw;right:6.65cqw;height:51.3cqw;border-radius:1.45cqw;overflow:hidden;background:linear-gradient(146deg,#222,#050505 62%);box-shadow:0 -.27cqw .16cqw #27354188,0 .32cqw .28cqw #fff9,0 0 0 .28cqw #21304080,inset 0 .28cqw .16cqw #ffffff60,inset 0 0 0 .24cqw #202327}

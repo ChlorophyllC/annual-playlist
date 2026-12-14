@@ -19,7 +19,7 @@ const PlaybackRoom = (() => {
     let {id,metal}=settings;
     let index=range.start-1,flow=false,playing=false,timer,raf,poster,scene,screen,drag;
     const ctx=document.createElement('canvas').getContext('2d',{willReadFrequently:true});
-    let listFrame,dragFrame,loadFrame,resizeFrame;
+    let listFrame,dragFrame,loadFrame,resizeFrame,wheelTime;
     const abort=new AbortController();
     const listen=(node,event,fn,capture=false)=>node.addEventListener(event,fn,{signal:abort.signal,capture});
     const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -120,8 +120,12 @@ const PlaybackRoom = (() => {
         else go(index+(range.reverse?-1:1),true,true);
       },1250);
     }
-    function go(next,open=true,auto=false){
+    function stopMotion(){
       cancelAnimationFrame(raf);
+      wheelTime=null;
+    }
+    function go(next,open=true,auto=false){
+      stopMotion();
       const from=scene.manual;
       index=clamp(next);
       flow=open;
@@ -140,6 +144,34 @@ const PlaybackRoom = (() => {
         if(t<1) raf=requestAnimationFrame(step);
       }
       raf=requestAnimationFrame(step);
+    }
+    // A spinning wheel keeps moving the target. Follow it from the displayed
+    // position instead of restarting a button animation at every notch.
+    function followWheel(now){
+      const dt=Math.max(0,Math.min(32,now-wheelTime));
+      wheelTime=now;
+      const current=scene.manual.index;
+      const delta=index-current;
+      const open=Math.min(1,scene.manual.open+dt/300);
+      const limit=Math.min(.65,dt*.03);
+      const step=delta*(1-Math.exp(-dt/45));
+      if(Math.abs(delta)<.01 && open===1){
+        paint(index,1);
+        wheelTime=null;
+        return;
+      }
+      paint(current+Math.max(-limit,Math.min(limit,step)),open);
+      raf=requestAnimationFrame(followWheel);
+    }
+    function turn(next){
+      if(!flow || reduced)return go(next,flow);
+      index=clamp(next);
+      autoplay(false);
+      highlight();
+      if(wheelTime!=null)return;
+      cancelAnimationFrame(raf);
+      wheelTime=performance.now();
+      raf=requestAnimationFrame(followWheel);
     }
     function toggle(){
       if(playing) return autoplay(false);
@@ -179,7 +211,7 @@ const PlaybackRoom = (() => {
     }
     function mount(variant){
       id=variant;
-      cancelAnimationFrame(raf);cancelAnimationFrame(dragFrame);cancelAnimationFrame(loadFrame);
+      stopMotion();cancelAnimationFrame(dragFrame);cancelAnimationFrame(loadFrame);
       observer.disconnect();
       disposeCanvas();
       drag=null;
@@ -258,7 +290,9 @@ const PlaybackRoom = (() => {
       e.preventDefault();
     });
     function angle(e,box){
-      return Math.atan2(e.clientY-box.y-box.height/2,e.clientX-box.x-box.width/2);
+      const x=e.clientX-box.x-box.width/2,y=e.clientY-box.y-box.height/2;
+      // Crossing the centre key must not register as a half-turn.
+      return Math.hypot(x,y)<box.width*.18 ? null : Math.atan2(y,x);
     }
     // Screen drag follows the finger continuously. Only the physical wheel
     // advances in discrete notches, including across the -π / π boundary.
@@ -285,22 +319,24 @@ const PlaybackRoom = (() => {
     listen(frame,'pointermove',e=>{
       if(e.pointerId!==drag?.id)return;
       if(drag.ring){
-        const a=angle(e,drag.ring),d=a-drag.angle;
-        drag.sum+=Math.atan2(Math.sin(d),Math.cos(d));
+        const a=angle(e,drag.ring),previous=drag.angle;
         drag.angle=a;
+        if(a===null || previous===null)return;
+        const d=a-previous;
+        drag.sum+=Math.atan2(Math.sin(d),Math.cos(d));
         const step=Math.trunc(drag.sum/.46);
         if(step===drag.step)return;
         if(!drag.moved)frame.setPointerCapture(e.pointerId);
         drag.moved=true;
+        turn(index+step-drag.step);
         drag.step=step;
-        go(drag.origin+step,flow);
         return;
       }
       const dx=drag.x-e.clientX;
       if(!drag.moved && Math.abs(dx)<4)return;
       if(!drag.moved){
         autoplay(false);
-        cancelAnimationFrame(raf);
+        stopMotion();
         drag.moved=true;
         flow=true;
         highlight();

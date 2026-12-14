@@ -162,27 +162,50 @@ def video(p,reverse=False):
     p.click('#status-close')
 
 
-def touch_wheel(p):
+def spin_wheel(p,touch):
     # A mouse in a mobile viewport doesn't trigger implicit touch capture.
-    session=p.context.new_cdp_session(p)
+    session=p.context.new_cdp_session(p) if touch else None
+    p.click('#room-frame .pb-hub')
+    p.wait_for_function('flowTestScene.manual.open===1')
+    p.evaluate("""()=>{
+      window.spinSamples=[];
+      window.drawBeforeSpin=PlaybackFlow.draw;
+      PlaybackFlow.draw=(ctx,s,t)=>{
+        drawBeforeSpin(ctx,s,t);
+        spinSamples.push(s.view.index);
+      };
+    }""")
     try:
         wheel=p.locator('#room-frame .pb-wheel').bounding_box()
         for start,direction,expected in [(0,1,29),(-math.pi/2,-1,2)]:
+            p.evaluate('window.spinSamples=[flowTestScene.manual.index]')
             # Keep one finger down across two revolutions, starting on a key.
             for j in range(97):
                 a=start+direction*j*math.pi/24
                 point={'x':wheel['x']+wheel['width']*(.5+.4*math.cos(a)),
                        'y':wheel['y']+wheel['height']*(.5+.4*math.sin(a))}
-                session.send('Input.dispatchTouchEvent', {
-                    'type':'touchMove' if j else 'touchStart','touchPoints':[point]})
-            session.send('Input.dispatchTouchEvent',{'type':'touchEnd','touchPoints':[]})
+                if touch:
+                    session.send('Input.dispatchTouchEvent', {
+                        'type':'touchMove' if j else 'touchStart','touchPoints':[point]})
+                else:
+                    p.mouse.move(**point)
+                    if not j:p.mouse.down()
+            if touch:session.send('Input.dispatchTouchEvent',{'type':'touchEnd','touchPoints':[]})
+            else:p.mouse.up()
             assert p.inner_text('#room-position')==f'{expected} / 64'
-        p.tap('#room-frame .pb-right')
+            p.wait_for_function('i=>flowTestScene.manual.index===i',arg=expected-1)
+            samples=p.evaluate('spinSamples')
+            assert all(0<=direction*(b-a)<1 for a,b in zip(samples,samples[1:])),samples
+        press=p.tap if touch else p.click
+        press('#room-frame .pb-right')
         assert p.inner_text('#room-position')=='3 / 64'
-        p.tap('#room-frame .pb-left')
+        press('#room-frame .pb-left')
         assert p.inner_text('#room-position')=='2 / 64'
     finally:
-        session.detach()
+        if session:session.detach()
+        p.evaluate('()=>{PlaybackFlow.draw=drawBeforeSpin}')
+    p.click('#room-frame .pb-menu')
+    p.wait_for_function('flowTestScene.manual.open===0')
 
 
 def room(p,mobile):
@@ -279,8 +302,7 @@ def room(p,mobile):
     p.wait_for_timeout(590)
     p.click('#room-frame .pb-right')
     at(2)
-    if mobile and p.context.browser.browser_type.name=='chromium':
-        touch_wheel(p)
+    spin_wheel(p,mobile and p.context.browser.browser_type.name=='chromium')
     # Circular gesture starts on a button and passes another one.
     wheel=p.locator('#room-frame .pb-wheel').bounding_box()
     for j in range(17):
@@ -336,6 +358,25 @@ def players(p):
             p.click('#motion-preview')
             p.wait_for_selector('#motion-dialog[open] canvas')
             p.wait_for_function('flowTestScene.view.open===1 && Math.round(flowTestScene.view.index)===0')
+            if variant=='03':
+                assert p.evaluate("""()=>{
+                  const s={...flowTestScene};
+                  const c=document.querySelector('#motion-dialog canvas');
+                  const red=(ctx,x,y)=>ctx.getImageData(x,y,1,1).data[0];
+                  const ctx=c.getContext('2d');
+                  const above=red(ctx,c.width/2,c.height*.06);
+                  const below=red(ctx,c.width/2,c.height*.93);
+                  if(above<220 || above<below+12)return false;
+                  const frame=c.cloneNode().getContext('2d');
+                  const {x,y,w,h}=s.pane;
+                  // The uncovered right edge must darken with the menu.
+                  for(const t of [1.53,s.duration-.95]){
+                    PlaybackFlow.draw(frame,s,t/s.duration);
+                    if(red(frame,x+w*.92,y+h*.6)>100)return false;
+                  }
+                  PlaybackFlow.draw(frame,s,(s.duration-.5)/s.duration);
+                  return Math.abs(red(frame,x+w/2,y+h/2)-20)<2;
+                }""")
             assert p.evaluate("""()=>{
               const {screen:{x,y,w,h}}=window.flowTestScene;
               const c=document.querySelector('#motion-dialog canvas');
