@@ -43,9 +43,10 @@ const PlaybackFlow = (() => {
     const lcd=poster.querySelector('.pb-lcd');
     if(player==='desktop') screen.h=Math.round(field.h*.49);
     const pocket=player==='pocket' && box(poster.querySelector('.chosen .poster-cover'));
+    const pane=pocket && box(poster.querySelector('.pb-wall'));
     const boxes=cards.map(card=>pocket || box(card.querySelector('.poster-cover')));
     return {kind:'flow',player,field,screen,entries,boxes,cache:new Map(),lcd:lcd && !liveWidth ? box(lcd) : null,
-      ink:'#fff',bg:'#000',pocket};
+      ink:'#fff',bg:'#000',pocket,pane};
   }
   function timeline(s,time) {
     const {start,end,reverse}=s.playback;
@@ -230,30 +231,45 @@ const PlaybackFlow = (() => {
     const {x,y,w,h}=s.field;
     ctx.save();
     ctx.beginPath();ctx.rect(x,y,w,h);ctx.clip();
+    // Restore the surface under the moving sleeve before dimming the menu.
+    // Pocket's right pane has its own diagonal gradient, not a white tile.
+    if (open<.60) {
+      const b=s.boxes[Math.round(index)];
+      if(s.pane){
+        const p=s.pane,offset=(p.w-p.h)/4;
+        const paper=ctx.createLinearGradient(p.x+offset,p.y-offset,p.x+p.w-offset,p.y+p.h+offset);
+        paper.addColorStop(0,'#dbdce0');
+        paper.addColorStop(1,'#fff');
+        ctx.fillStyle=paper;
+        ctx.fillRect(p.x,p.y,p.w,p.h);
+      }else{
+        ctx.fillStyle=s.player==='classic' ? '#000' : '#fff';
+        const margin=b.w*.075;
+        ctx.fillRect(b.x-margin,b.y-margin,b.w+2*margin,b.h+2*margin);
+      }
+    }
     ctx.fillStyle=s.bg;
     ctx.globalAlpha=ease(open/.60);
     ctx.fillRect(x,y,w,h);
-    if (open<.60) {
-      const b=s.boxes[Math.round(index)];
-      ctx.globalAlpha=1;
-      ctx.fillStyle=s.player==='classic' ? '#000' : '#fff';
-      const margin=b.w*.075;
-      ctx.fillRect(b.x-margin,b.y-margin,b.w+2*margin,b.h+2*margin);
-      ctx.fillStyle=s.bg;
-    }
     const poses=geometry(s,index,open);
     s.view.poses=poses;
+    const focus=Math.round(index);
     // Fade the composed stack as one layer so overlapping neighbours
     // never become translucent windows onto one another.
-    for (const pose of poses) if (pose.i!==Math.round(index)) sleeve(ctx,s,pose,1);
+    for (const pose of poses) if (pose.i!==focus) sleeve(ctx,s,pose,1);
     if (open>.60 && open<1) {
       ctx.globalAlpha=1-ease((open-.6)/.40);
       ctx.fillRect(x,y,w,h);
     }
-    sleeve(ctx,s,poses.find(p=>p.i===Math.round(index)),open);
+    const front=poses.find(p=>p.i===focus);
+    // The recorded loop lands on the original menu. Blend back to its
+    // artwork as the last sleeve docks, without changing live selection.
+    if(s.pocket && !s.manual && open<.48 && focus!==s.playback.start-1){
+      sleeve(ctx,s,{...front,i:s.playback.start-1},open);
+      sleeve(ctx,s,{...front,alpha:ease(open/.48)},open);
+    }else sleeve(ctx,s,front,open);
     caption(ctx,s,index,open);
     ctx.restore();
-    const focus=Math.round(index);
     ctx.save();
     ctx.globalAlpha=ease((open-.56)/.44);
     if(s.player==='desktop') desktop(ctx,s,focus);
