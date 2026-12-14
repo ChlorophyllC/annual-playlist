@@ -1,61 +1,60 @@
 (() => {
 // The cover stock and title block are independent of the lighter reading pages.
-const signalRed = {id:'signal', name:'信号红', bg:'#fb2918', panel:'#f6f1e5', face:'#ef2919', accent:'#cd2617', line:'#ffc7ad', ink:'#fff5e4'};
+// Both decks follow background hue. Keep the tape inks and the saved IDs.
 const issuePalettes = [
-  {id:'pop', name:'柠檬粉', bg:'#f4dc47', panel:'#fffaf0', face:'#ef268a', accent:'#e61d79', line:'#f64699', ink:'#181619'},
-  {id:'olive', name:'橄榄黑', bg:'#252b1d', panel:'#597325', face:'#f7f5df', accent:'#567124', line:'#99b553', ink:'#f5f5e9'},
-  {id:'acid', name:'荧光黄', bg:'#e4fb18', panel:'#f3f3ec', face:'#1e1d1b', accent:'#464b20', line:'#282723', ink:'#171711'},
-  {id:'pulse', name:'电光紫', bg:'#533be5', panel:'#1c1a21', face:'#eeecf5', accent:'#553cda', line:'#b9b0ff', ink:'#ffffff'},
+  {id:'signal', name:'信号红', bg:'#fb2918', panel:'#f6f1e5', face:'#ef2919', accent:'#cd2617', line:'#ffc7ad', ink:'#fff5e4'},
   {id:'sun', name:'橘子汽水', bg:'#ff9446', panel:'#ffeb55', face:'#45392e', accent:'#bf4e16', line:'#985226', ink:'#281c12'},
-  {id:'cherry', name:'樱桃红', bg:'#ff61c8', panel:'#cc3034', face:'#fff0df', accent:'#cf2636', line:'#ffeac2', ink:'#30122b'},
+  {id:'pop', name:'柠檬粉', bg:'#f4dc47', panel:'#fffaf0', face:'#ef268a', accent:'#e61d79', line:'#f64699', ink:'#181619'},
+  {id:'acid', name:'荧光黄', bg:'#e4fb18', panel:'#f3f3ec', face:'#1e1d1b', accent:'#464b20', line:'#282723', ink:'#171711'},
+  {id:'olive', name:'橄榄黑', bg:'#252b1d', panel:'#597325', face:'#f7f5df', accent:'#567124', line:'#99b553', ink:'#f5f5e9'},
   {id:'moss', name:'苔绿橙', bg:'#49533c', panel:'#f1efdf', face:'#e7480a', accent:'#c63b0c', line:'#ff6e25', ink:'#fff8df'},
-  signalRed
+  {id:'pulse', name:'电光紫', bg:'#533be5', panel:'#1c1a21', face:'#eeecf5', accent:'#553cda', line:'#b9b0ff', ink:'#ffffff'},
+  {id:'cherry', name:'樱桃红', bg:'#ff61c8', panel:'#cc3034', face:'#fff0df', accent:'#cf2636', line:'#ffeac2', ink:'#30122b'}
+];
+const wavePalettes = [
+  {id:'signal', name:'信号红', bg:'#e75240', panel:'#747474', face:'#e5e4e1', accent:'#be3929', line:'#d9d8d6', ink:'#211f1e'},
+  {id:'sun', name:'橘子汽水', bg:'#ec8e52', panel:'#eed751', face:'#555451', accent:'#af4922', line:'#696461', ink:'#2b2826'},
+  {id:'pop', name:'柠檬粉', bg:'#d4c84d', panel:'#e6e5e2', face:'#ec4eb9', accent:'#bf226c', line:'#ef57bd', ink:'#252424'},
+  {id:'acid', name:'荧光黄', bg:'#d9eb37', panel:'#d5d4d2', face:'#242425', accent:'#495226', line:'#303030', ink:'#232321'},
+  {id:'moss', name:'苔绿橙', bg:'#646c4f', panel:'#d5d4d2', face:'#e9541a', accent:'#ba4118', line:'#ed662a', ink:'#f1f0ed'},
+  {id:'olive', name:'橄榄黑', bg:'#252821', panel:'#708932', face:'#dcdcd7', accent:'#597023', line:'#97ae58', ink:'#e6e6df'},
+  {id:'pulse', name:'电光紫', bg:'#6351df', panel:'#232223', face:'#d9d8d7', accent:'#5440c3', line:'#d0cfcd', ink:'#f5f4ef'},
+  {id:'cherry', name:'樱桃红', bg:'#ea60b7', panel:'#e94c3d', face:'#deddda', accent:'#c23835', line:'#dbd9d6', ink:'#282326'}
 ];
 
-// Each line has one uniform scale. Fit its actual ink box rather than stretching
-// the glyphs to the width and height of the grid independently.
-function issueHeadline(lines, recordLine) {
+// Measure a single type size for the whole block. Short lines keep their
+// natural right edge, including when the headline is edited.
+function issueHeadline(lines) {
   const ns = 'http://www.w3.org/2000/svg';
   const svg = document.createElementNS(ns, 'svg');
   const ctx = document.createElement('canvas').getContext('2d');
-  ctx.font = '900 200px "Helvetica Neue", Arial, sans-serif';
-  ctx.letterSpacing = '1.5px';
-  const metrics = lines.map((line, i) => {
+  ctx.font = '900 200px Impact, "Avenir Next Condensed", "Arial Narrow", "Helvetica Neue", Arial, sans-serif';
+  const metrics = lines.map(line => {
     const m = ctx.measureText(line);
-    const width = Math.max(1, m.actualBoundingBoxLeft + m.actualBoundingBoxRight);
-    const height = Math.max(1, m.actualBoundingBoxAscent + m.actualBoundingBoxDescent);
-    const scale = 1000 / (width + (i === recordLine ? height * 1.1 : 0));
-    return {m, scale, height:height * scale};
+    return {line,m,width:Math.max(1,m.actualBoundingBoxLeft + m.actualBoundingBoxRight),
+      height:Math.max(1,m.actualBoundingBoxAscent + m.actualBoundingBoxDescent)};
   });
-  const content = metrics.reduce((sum, row) => sum + row.height, 0);
-  // Base spacing on the printed capital height. Extra panel space stays
-  // above and below the block instead of pushing the lines apart.
-  const gap = .14 * Math.min(...metrics.map(row => row.height));
-  const blockHeight = content + gap * (lines.length-1);
-  svg.setAttribute('viewBox', `-10 -10 1020 ${blockHeight+20}`);
+  const width = Math.max(...metrics.map(row=>row.width));
+  const gap = 6, pad = 9;
+  const height = metrics.reduce((sum,row)=>sum+row.height+gap,-gap);
+  svg.setAttribute('viewBox', `0 0 ${width+2*pad} ${height+2*pad}`);
+  svg.setAttribute('preserveAspectRatio','xMinYMid meet');
   svg.setAttribute('aria-label', lines.join(' '));
-  let top = 0;
-  lines.forEach((line, i) => {
-    const {m, scale, height} = metrics[i];
+  const paper = document.createElementNS(ns,'rect');
+  paper.setAttribute('width',width+2*pad);
+  paper.setAttribute('height',height+2*pad);
+  paper.setAttribute('fill','var(--issue-panel)');
+  svg.append(paper);
+  let top = pad;
+  for (const row of metrics) {
     const node = document.createElementNS(ns, 'text');
     node.style.font = ctx.font;
-    node.style.letterSpacing = ctx.letterSpacing;
-    node.setAttribute('transform', `translate(0 ${top}) scale(${scale})`);
-    node.setAttribute('x', m.actualBoundingBoxLeft);
-    node.setAttribute('y', m.actualBoundingBoxAscent);
-    node.textContent = line;
+    node.setAttribute('x',pad+row.m.actualBoundingBoxLeft);
+    node.setAttribute('y',top+row.m.actualBoundingBoxAscent);
+    node.textContent = row.line;
     svg.append(node);
-    if (i === recordLine) {
-      const record = document.createElementNS(ns,'g');
-      record.setAttribute('transform', `translate(${1000-height/2} ${top+height/2}) scale(${height / 200})`);
-      record.innerHTML = '<circle r="100" fill="#1b191d"/>' +
-        '<path d="M0 0L35 -92A99 99 0 0 1 94 -30ZM0 0L-35 92A99 99 0 0 1 -94 30Z" fill="var(--issue-line)"/>' +
-        [38,48,58,68,78,88,98].map(r => `<circle r="${r}" fill="none" stroke="white" opacity=".37" stroke-width="1.3"/>`).join('') +
-        '<circle r="30" fill="var(--issue-bg)"/><circle r="6" fill="var(--issue-ink)"/>';
-      svg.append(record);
-    }
-    top += height + gap;
-  });
+    top += row.height + gap;
+  }
   return svg;
 }
 
@@ -132,16 +131,23 @@ function tapeHeadline(title, period) {
   return svg;
 }
 
-function composeTape({grid, format, total, type, text, editable}) {
-  const stage = text('div','tape-stage','');
-  grid.replaceWith(stage);
-  // Repeat the sleeves like a printed pattern when there are only a few.
+// Repeat short charts only inside the cover artwork. The first sleeve can
+// start on the first full row, leaving the end of the strip above the crop.
+function fillSleeves(grid,slots,bleed=0) {
   const originals = [...grid.children];
-  for (let i = originals.length; originals.length && i < format.slots; i++) {
+  if (!originals.length) return;
+  for (let i=originals.length; i<slots; i++) {
     const copy = originals[i % originals.length].cloneNode(true);
     copy.setAttribute('aria-hidden','true');
     grid.append(copy);
   }
+  if (bleed) grid.prepend(...[...grid.children].slice(-bleed));
+}
+
+function composeTape({grid, format, total, type, text, editable}) {
+  const stage = text('div','tape-stage','');
+  grid.replaceWith(stage);
+  fillSleeves(grid,format.slots);
   [...grid.children].forEach((card,i)=>{
     card.style.setProperty('--direction', Math.floor(i/format.columns)%2 ? 1 : -1);
   });
@@ -161,45 +167,48 @@ function composeTape({grid, format, total, type, text, editable}) {
 ThemeRegistry.register({
   id:'annual', name:'Kitschfork', caption:'年度乐评特刊', kicker:'THE YEAR IN MUSIC',
   families:[{id:'covers', variants:[
-    {id:'01', cover:'wave', label:'声波拼贴', palette:'pop', motion:true},
+    {id:'01', cover:'wave', label:'声波拼贴', palette:'pop', palettes:wavePalettes, motion:true},
     {id:'02', cover:'tape', className:'issue-tape', label:'错位字带', palette:'signal', motion:true}
   ]}],
   palettes:issuePalettes,
   frontLayout(state,variant) {
     const wide = state.ratio === 'wide', tape = variant.cover === 'tape';
-    const columns = tape ? (wide ? 4 : 3) : (wide ? 7 : state.ratio === 'square' ? 5 : 4);
-    const rows = tape ? (wide ? 2 : 4) : (wide ? 3 : 5);
-    return {columns,rows,slots:tape ? columns * rows : (wide ? 9 : columns * 2 + 3)};
+    if (tape) return wide ? {columns:4,rows:2,slots:8} : {columns:3,rows:4,slots:12};
+    // Reserve the title first. The rest of the grid forms a sleeve strip.
+    if (wide) return {columns:6,rows:4,slots:14};
+    return state.ratio==='portrait' ? {columns:5,rows:7,slots:22} : {columns:5,rows:5,slots:16};
   },
   template(state,total) {
     const noun = (state.chartType === 'albums' ? 'ALBUM' : 'SONG') + (total === 1 ? '' : 'S');
     if (issueThemeFor(state).cover === 'tape') return 'BEST ' + noun;
     const intro = total === 1 ? 'THE' : 'THE {数量}';
+    if (state.ratio==='square') return [intro,'BEST '+noun,'OF {时间}'].join('\n');
     return state.ratio === 'portrait' ? [intro,'BEST',noun,'OF {时间}'].join('\n')
-      : [intro + ' BEST',noun + ' OF','{时间}'].join('\n');
+      : [intro + ' BEST',noun,'OF {时间}'].join('\n');
   },
   headline(state,title,period) {
     if (issueThemeFor(state).cover === 'tape') return tapeHeadline(title, period);
     const lines = title.split(/\r?\n/).map(s=>s.trim()).filter(Boolean);
-    return issueHeadline(lines, Math.min(lines.length-1, state.ratio === 'portrait' ? 1 : 2));
+    return issueHeadline(lines);
   },
   composeFront({grid, format, total, type, text, editable, variant}) {
     if (variant.cover === 'tape') return composeTape({grid, format, total, type, text, editable});
     const panel = text('div','issue-panel','');
     const stage = text('div','issue-stage','');
     grid.replaceWith(stage);
-    stage.append(grid);
+    const frame = text('div','issue-window','');
+    frame.append(grid);
+    stage.append(frame);
     const art = text('div','issue-art','');
     art.setAttribute('aria-hidden', 'true');
-    for (const name of ['wave','dial','axis']) art.append(text('i','issue-' + name,''));
+    for (const name of ['wave','axis']) art.append(text('i','issue-' + name,''));
     stage.prepend(art);
+    fillSleeves(grid,format.slots,format.columns-1);
     grid.prepend(panel);
-    // For short lists, alternate printed disc motifs with actual sleeves.
-    for (let i = format.count; i < format.slots; i++) {
-      const filler = text('div','issue-filler','');
-      filler.append(text('span','issue-disc',''));
-      grid.append(filler);
-    }
+    const dial = text('i','issue-dial','');
+    dial.setAttribute('aria-hidden','true');
+    dial.append(text('i','issue-disc',''));
+    grid.append(dial);
     return panel;
   }
 });

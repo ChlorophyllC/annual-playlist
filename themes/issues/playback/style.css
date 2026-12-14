@@ -109,8 +109,8 @@
 .pb-shell .pb-wall .cover-placeholder { font-size:calc(var(--pitch)*.45); }
 .pb-shell .pb-body { flex:1; min-height:0; }
 .pb-shell .pb-body .flow-field { padding:1.8cqw; display:flex; }
-.pb-shell .pb-body .poster-grid { gap:calc(var(--pitch)*.092); }
-.pb-shell .pb-body .poster-item { width:calc(var(--pitch)*.908); box-shadow:0 .25cqw .5cqw #0004; }
+.pb-shell .pb-body .pb-wall .poster-grid { gap:calc(var(--pitch)*.092); }
+.pb-shell .pb-body .pb-wall .poster-item { width:calc(var(--pitch)*.908); box-shadow:0 .25cqw .5cqw #0004; }
 .pb-shell .pb-foot { flex:none; height:8cqw; }
 .pb-shell .pb-lcd :is(.pb-song,.pb-artist) { overflow:hidden; white-space:nowrap; text-overflow:ellipsis; font-size:2.85cqw; }
 .pb-shell .pb-lcd .pb-song { font-size:3.25cqw; font-weight:700; }
@@ -126,8 +126,6 @@
 .pb-shell.ratio--wide .pocket .pb-top {height:5.9cqw;font-size:3.3cqw}
 .pb-shell.ratio--wide .classic .flow-field { height:calc(100% - 5cqw); padding:1.3cqw 2cqw 0; }
 .pb-shell.ratio--wide .pb-summary { display:flex; justify-content:center; align-items:center; height:14%; }
-.pb-shell.ratio--wide .desktop { width:200%; height:200%; transform:scale(.5); transform-origin:0 0; }
-.pb-shell.ratio--square .desktop { width:125%; height:125%; transform:scale(.8); transform-origin:0 0; }
 
 /* Track pages follow the library order even when the short film runs backwards. */
 .pb-shell .pb-catalog { display:flex; flex-direction:column; background:#fff; color:#1b2026; }
@@ -148,3 +146,45 @@
 .pb-shell.ratio--wide .pb-folio {padding:.7cqw 2cqw;font-size:1.6cqw}
 .pb-shell.ratio--wide .pb-catalog .poster-song {font-size:2.15cqw}
 #poster-mount .pb-shot button { pointer-events:none; }
+
+/* Keep the chrome at native size. Scaling its ancestor offsets painted
+   shadows inside WebKit's SVG foreignObject during canvas capture. */
+.ratio--wide.pb-shell .pb-titlebar { height:4.7cqw; font-size:2.25cqw; }
+.ratio--wide.pb-shell .pb-lights i { width:2.2cqw; height:2.2cqw; }
+.ratio--wide.pb-shell .pb-toolbar { height:10.6cqw; padding-bottom:1.1cqw; }
+.ratio--wide.pb-shell .pb-lcd { height:9.2cqw; gap:.1cqw; }
+.ratio--wide.pb-shell .pb-lcd .pb-song { font-size:1.95cqw; }
+.ratio--wide.pb-shell .pb-lcd .pb-artist { font-size:1.6cqw; }
+.ratio--wide.pb-shell .pb-lcd .pb-meter { font-size:1.4cqw; margin-top:.24cqw; }
+.ratio--wide.pb-shell .pb-foot { height:4.2cqw; font-size:1.7cqw; }
+.ratio--wide.pb-shell .pb-jewel { width:3.2cqw; height:3.2cqw; }
+.ratio--wide.pb-shell .pb-jewel svg { width:2cqw; height:2cqw; }
+.ratio--wide.pb-shell .pb-grip { width:2.8cqw; }
+
+/* The column headings and tracks use the same stops, including unranked lists. */
+.pb-shell .desktop .pb-catalog { --indent:17cqw; --time:11cqw; --type:min(2.9cqw,3.45cqh); }
+.pb-shell.ratio--square .desktop .pb-catalog { --indent:14cqw; }
+.pb-shell.ratio--wide .desktop .pb-catalog { --indent:10.5cqw; --time:8cqw; }
+.pb-shell .pb-columns,.pb-shell .desktop .pb-catalog .poster-item {
+  display:grid; grid-template-columns:var(--indent) minmax(0,1.35fr) minmax(0,1fr) var(--time);
+  gap:0; padding:0; align-items:center; text-align:left;
+  font-size:var(--type); font-variant-numeric:tabular-nums;
+}
+.pb-shell .pb-columns { padding-block:.33em; font-weight:700; background:linear-gradient(#fff,#c6c9d0); }
+.pb-shell .pb-columns span:first-child { grid-column:2; }
+.pb-shell .desktop .pb-catalog .poster-caption { display:contents; }
+.pb-shell .desktop .pb-catalog .poster-cover-slot { grid-area:1/1; height:86%; margin-left:1cqw; }
+.pb-shell .desktop .pb-catalog .poster-rank { grid-area:1/1; justify-self:end; margin-right:1.4cqw; font-size:.87em; }
+.pb-shell .desktop .pb-catalog :is(.poster-song,.poster-artist,.pb-time) { grid-row:1; font-size:1em; padding-right:1em; opacity:1; }
+.pb-shell .desktop .pb-catalog .poster-song { grid-column:2; }
+.pb-shell .desktop .pb-catalog .poster-artist { grid-column:3; }
+.pb-shell .desktop .pb-time { grid-column:4; }
+.pb-shell .desktop .pb-catalog .poster-item:first-child { color:#fff; background:linear-gradient(#569fff,#1462c9); }
+.pb-shell .desktop .pb-catalog .poster-item:first-child .poster-rank { color:inherit; }
+.pb-shell.pb-pair .pb-shot:first-child { right:41%; }
+.pb-shell.pb-pair .pb-shot + .pb-shot { left:41%; }
+.pb-shell .pocket .pb-catalog .poster-item { padding:.46cqw 1.2cqw; gap:1.2cqw; }
+.pb-shell .pocket .pb-catalog .poster-caption { gap:.1cqw 1.15cqw; }
+.pb-shell .pocket .pb-catalog .poster-song { font-size:3.05cqw; }
+.pb-shell .pocket .pb-catalog :is(.poster-artist,.pb-time,.poster-rank) { font-size:2.55cqw; }
+.pb-shell .pocket .pb-catalog .pb-folio { font-size:2.1cqw; padding:.58cqw 1.6cqw; }

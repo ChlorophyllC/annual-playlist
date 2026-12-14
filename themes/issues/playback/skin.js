@@ -103,42 +103,86 @@ const PlaybackSkin = (() => {
     if(root.dataset.player==='pocket') menu(root,entries,index);
     else lcd(root,entries[index],index,entries.length);
   }
+  function computer(shot) {
+    shot.style.setProperty('--brush',brush??=texture(true));
+    shot.innerHTML=templates.computer;
+    shot.querySelector('[data-view=grid]').classList.add('chosen');
+    return shot.querySelector('.pb-body');
+  }
+  function device(shot,state) {
+    shot.style.setProperty('--grain',grain??=texture(false));
+    shot.innerHTML=templates.device;
+    metal(shot,issuePalette(state).id);
+    const screen=shot.querySelector('.pb-lcd-body');
+    screen.innerHTML=templates.top;
+    return screen;
+  }
   function compose({poster,head,grid,state,format,pageItems,page,pages,albumMode,text,playback}) {
-    const player=issueThemeFor(state).player;
+    const front=format.issue==='front';
+    const skin=front ? null : state.flowPages || 'list';
+    const player=skin && skin!=='list' ? skin : issueThemeFor(state).player;
     const title=head.querySelector('.poster-title');
     const cards=Array.from(grid.children);
-    const front=format.issue==='front';
     poster.classList.add('pb-shell','issue-'+format.issue);
     poster.dataset.player=player;
     cards.forEach((card,i)=>{
       card.dataset.time=clock(duration(pageItems[i]));
       card.dataset.index=i;
     });
-    const shot=text('div','pb-shot '+(front?player:'pb-catalog'),'');
+    const shot=text('div','pb-shot '+(skin==='list' ? 'pb-catalog' : player),'');
     poster.replaceChildren(shot);
     if(!front) {
-      shot.innerHTML=templates.top;
-      const caption=text('div','pb-folio','');
-      caption.append(text('span','',format.label),text('span','',page+' / '+(pages-1)));
-      shot.append(grid,caption);
+      const folio=page+' / '+(pages-1);
       for (const card of cards) card.append(text('span','pb-time',card.dataset.time));
+      if(skin==='desktop') {
+        const body=computer(shot);
+        body.classList.add('pb-catalog');
+        const header=text('div','pb-columns','');
+        for (const label of [albumMode?'Album':'Name','Artist','Time']) header.append(text('span','',label));
+        body.append(header,grid);
+        const info=summary(pageItems,albumMode);
+        lcd(shot,{name:format.label,artist:[info.title,info.detail].filter(Boolean).join(' · ')},page-1,pages-1);
+        shot.querySelector('.pb-total').textContent='Page '+folio;
+      } else if(skin==='pocket') {
+        // Wide sheets are read down the left screen, then down the right.
+        const split=cards.length>format.rows;
+        const right=split && shot.cloneNode(false);
+        if(split) {
+          poster.classList.add('pb-pair');
+          shot.after(right);
+        }
+        const mount=(unit,list,offset)=>{
+          const screen=device(unit,state);
+          screen.classList.add('pb-catalog');
+          const first=format.start+offset+1;
+          const last=first+list.childElementCount-1;
+          const bar=text('div','pb-folio','');
+          bar.append(text('span','',first+' – '+last),text('span','',folio));
+          screen.append(list,bar);
+        };
+        if(split) {
+          const next=grid.cloneNode(false);
+          next.append(...cards.slice(format.rows));
+          mount(right,next,format.rows);
+          right.querySelector('.pb-title').textContent=title.textContent;
+          title.addEventListener('input',()=>right.querySelector('.pb-title').textContent=title.textContent);
+        }
+        mount(shot,grid,0);
+      } else {
+        shot.innerHTML=templates.top;
+        const caption=text('div','pb-folio','');
+        caption.append(text('span','',format.label),text('span','',folio));
+        shot.append(grid,caption);
+      }
     } else {
       poster.dataset.cover='flow';
       const info=summary(pageItems,albumMode);
       const panel=text('div','flow-field','');
       if(player==='desktop'){
-        shot.style.setProperty('--brush',brush??=texture(true));
-        shot.innerHTML=templates.computer;
-        shot.querySelector('.pb-body').append(panel);
+        computer(shot).append(panel);
         shot.querySelector('.pb-total').textContent=[info.title,info.detail].filter(Boolean).join(' · ');
-        shot.querySelector('[data-view=grid]').classList.add('chosen');
       }else if(player==='pocket'){
-        shot.style.setProperty('--grain',grain??=texture(false));
-        shot.innerHTML=templates.device;
-        metal(shot,issuePalette(state).id);
-        const screen=shot.querySelector('.pb-lcd-body');
-        screen.innerHTML=templates.top;
-        screen.append(panel);
+        device(shot,state).append(panel);
         panel.classList.add('pb-split');
         panel.append(text('div','pb-songmenu',''));
       }else{
@@ -154,8 +198,8 @@ const PlaybackSkin = (() => {
         panel.append(summary);
       }
       select(poster,cards.map(entry),playback.start-1);
-      for(const b of shot.querySelectorAll('button')) b.tabIndex=-1;
     }
+    for(const b of poster.querySelectorAll('button')) b.tabIndex=-1;
     shot.querySelector('.pb-title').replaceWith(title);
   }
   return {compose,select,entry,metal};

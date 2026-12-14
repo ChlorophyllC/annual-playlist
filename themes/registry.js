@@ -17,7 +17,8 @@ const ThemeRegistry = (() => {
       for (const family of theme.families) {
         validateIds(family.variants);
         for (const variant of family.variants) {
-          if (!theme.palettes.some(p => p.id === variant.palette)) throw new Error('缺少版式配色');
+          if (variant.palettes) validateIds(variant.palettes);
+          if (!(variant.palettes || theme.palettes).some(p => p.id === variant.palette)) throw new Error('缺少版式配色');
           if (variant.sequence && (!Number.isSafeInteger(variant.sequence.size) || variant.sequence.size < 1 ||
               typeof variant.sequence.includeFront !== 'boolean' || typeof theme.composeSheet !== 'function')) {
             throw new Error('连续海报需要有效的每页数量、封面规则和内页排版');

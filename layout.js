@@ -6,6 +6,7 @@ function issueThemeFor(state) {
 // layout when toggling text-only export, including across a project round trip.
 function normalizePosterLayout(state) {
   ThemeRegistry.normalize(state);
+  if (!['desktop','pocket'].includes(state.flowPages)) state.flowPages='list';
   delete state.issuePalette;
   delete state.issueStyle;
   delete state.issueEdition;

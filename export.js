@@ -73,7 +73,12 @@
         for (const [node, key, px] of borders) node.style[key] = px + 'px';
       }
       const origin = root.getBoundingClientRect();
-      const scene = motion && IssueMotion.measure(root, origin);
+      const scene = motion && IssueMotion.measure(root, origin, paintCover);
+      // Direct canvas drawing bypasses CSS overflow on the wave cover.
+      const frame = root.querySelector('.issue-window')?.getBoundingClientRect();
+      const snap = n => Math.round(n / scale) * scale;
+      const crop = frame && {top:snap(frame.top-origin.top), height:snap(frame.bottom-origin.top)-snap(frame.top-origin.top)};
+      if (scene && crop) Object.assign(scene,crop);
       const placements = images.filter(img=>!img.closest('.pb-split .poster-item:not(.chosen)')).map(img => {
         const rect = img.getBoundingClientRect();
         const css = getComputedStyle(img);
@@ -83,7 +88,6 @@
         // rotation. Its center is unchanged, but use the unrotated size.
         // Snap shared edges in the poster's own CSS pixels before scaling,
         // just as the browser paints the sleeve and its outline.
-        const snap = n => Math.round(n / scale) * scale;
         const left = snap(rect.left - origin.left), top = snap(rect.top - origin.top);
         const width = matrix ? parseFloat(css.width) * scale : snap(rect.right - origin.left) - left;
         const height = matrix ? parseFloat(css.height) * scale : snap(rect.bottom - origin.top) - top;
@@ -95,7 +99,7 @@
           y:matrix ? rect.top - origin.top + rect.height / 2 : top + height / 2,
           angle:matrix ? Math.atan2(matrix.b, matrix.a) : 0};
       });
-      return {placements, scene};
+      return {placements, scene, crop};
     } finally {
       host.remove();
       root.remove();
@@ -167,7 +171,7 @@
     // Decoding the outer SVG does not guarantee that WebKit has painted
     // nested cover images. Use the decoded originals directly on the canvas.
     const motion = format==='video' || format==='preview';
-    const {placements,scene} = measureCovers(root, images, longEdge / 1600, motion);
+    const {placements,scene,crop} = measureCovers(root, images, longEdge / 1600, motion);
     for (const img of images) img.remove();
     const overlays = placements.length || motion ? [...poster.querySelectorAll(
       '.poster-cover > :is(.poster-rank,.poster-rating,.theme-art-ornament),.custom-poster-element,.tape-frame,.tape-count,.tape-headline'
@@ -204,7 +208,14 @@
         await paintLayer(sleeves, root);
         for (const node of scene.parts) node.style.visibility='hidden';
       }
+      if (crop) {
+        sleeves.save();
+        sleeves.beginPath();
+        sleeves.rect(0,crop.top,canvas.width,crop.height);
+        sleeves.clip();
+      }
       for (const placement of placements) paintCover(sleeves, placement);
+      if (crop) sleeves.restore();
       if (overlays.length) {
         // Keep the same layout for the transparent foreground, including
         // clipping, text metrics, rotations and the theme's stacking order.

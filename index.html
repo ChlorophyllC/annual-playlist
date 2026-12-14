@@ -15,12 +15,12 @@
       document.documentElement.dataset.theme = saved === 'auto' ? (hour >= 6 && hour < 18 ? 'light' : 'dark') : saved;
     })();
   </script>
-  <link rel="stylesheet" href="app.css?v=1.5.0" />
+  <link rel="stylesheet" href="app.css?v=1.6.0" />
   <link rel="stylesheet" id="poster-style" href="poster.css?v=themes-01" />
-  <link rel="stylesheet" data-poster-style href="themes/issues/kitschfork/style.css?v=themes-01">
+  <link rel="stylesheet" data-poster-style href="themes/issues/kitschfork/style.css?v=1.6.0">
   <link rel="stylesheet" data-poster-style href="themes/issues/studio/style.css?v=motion-02">
   <link rel="stylesheet" data-poster-style href="themes/issues/studio/orbit.css?v=orbit-01">
-  <link rel="stylesheet" data-poster-style href="themes/issues/playback/style.css?v=1.5.2">
+  <link rel="stylesheet" data-poster-style href="themes/issues/playback/style.css?v=1.6.0">
   <link rel="stylesheet" data-poster-style href="themes/issues/studio/typography.css?v=motion-02">
 </head>
 <body>
@@ -157,6 +157,13 @@
                 <span class="hint" id="flow-summary" aria-live="polite"></span>
                 <button type="button" id="flow-reset">恢复默认</button>
               </div>
+              <label class="flow-pages">内页样式
+                <select id="flow-pages">
+                  <option value="list">曲目列表</option>
+                  <option value="desktop">Desktop · 桌面资料库</option>
+                  <option value="pocket">Pocket · 随身听</option>
+                </select>
+              </label>
             </div>
             <button id="motion-preview" type="button" class="export-button" hidden>预览动态封面</button>
             <div id="issue-cover-type">封面类型 <strong></strong></div>
@@ -506,31 +513,31 @@
   <script src="assets.js"></script>
   <script>window.ANNUAL_PLAYLIST_ANALYTICS_TOKEN = '9af46092addc4ee9a75877b8e319dee3';</script>
   <script src="analytics.js"></script>
-  <script src="themes/registry.js?v=1.5.0"></script>
+  <script src="themes/registry.js?v=1.6.0"></script>
   <script src="themes/regular/catalog.js?v=themes-01"></script>
-  <script src="themes/issues/kitschfork/theme.js?v=themes-01"></script>
+  <script src="themes/issues/kitschfork/theme.js?v=1.6.0"></script>
   <script src="themes/issues/studio/gallery.js?v=gallery-02"></script>
   <script src="themes/issues/studio/orbit.js?v=motion-02"></script>
   <script src="themes/issues/studio/typography.js?v=motion-02"></script>
   <script src="themes/issues/playback/flow.js?v=1.5.2"></script>
   <script src="themes/issues/studio/theme.js?v=1.5.0"></script>
-  <script src="themes/issues/playback/skin.js?v=1.5.0"></script>
-  <script src="themes/issues/playback/theme.js?v=1.5.0"></script>
+  <script src="themes/issues/playback/skin.js?v=1.6.0"></script>
+  <script src="themes/issues/playback/theme.js?v=1.6.0"></script>
   <script src="themes/issues/playback/room.js?v=1.5.2"></script>
   <script src="themes/community/local.js?v=themes-01"></script>
   <script src="themes.js?v=themes-01"></script>
   <script src="albums.js"></script>
   <script src="sorting.js"></script>
-  <script src="layout.js?v=1.5.0"></script>
-  <script src="issue.js?v=1.5.0"></script>
+  <script src="layout.js?v=1.6.0"></script>
+  <script src="issue.js?v=1.6.0"></script>
   <script src="chroma.js?v=themes-01"></script>
   <script src="poster.js?v=1.5.0"></script>
   <script src="view.js?v=themes-01"></script>
-  <script src="design.js?v=1.5.0"></script>
+  <script src="design.js?v=1.6.0"></script>
   <script src="app.js?v=1.4.0"></script>
   <script src="themes/issues/studio/motion.js?v=1.5.0"></script>
-  <script src="motion.js?v=1.5.0"></script>
-  <script src="export.js?v=1.5.0"></script>
+  <script src="motion.js?v=1.6.0"></script>
+  <script src="export.js?v=1.6.0"></script>
   <script src="text-export.js?v=1.4.0"></script>
   <script src="project.js?v=1.5.0"></script>
   <script src="manual.js"></script>

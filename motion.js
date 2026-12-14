@@ -14,7 +14,7 @@ const IssueMotion = (() => {
     document.getElementById('motion-hint').textContent = '当前浏览器无法录制视频，仍可正常导出图片。';
   } else button.textContent = '导出封面短视频 · ' + extension.toUpperCase() + ' ↓';
 
-  function measure(root, origin) {
+  function measure(root, origin, paintCover) {
     const poster = root.querySelector('.issue-front');
     if (poster.dataset.cover==='flow') return PlaybackFlow.measure(poster,origin);
     if (poster.classList.contains('poster--studio')) return StudioMotion.measure(poster,origin);
@@ -33,23 +33,22 @@ const IssueMotion = (() => {
         sleeves:boxes('.poster-cover'), letters:boxes('.tape-headline rect')
       };
     }
-    const stage = poster.querySelector('.issue-stage').getBoundingClientRect();
     const grid = poster.querySelector('.poster-grid').getBoundingClientRect();
-    const circle = poster.querySelector('.issue-panel g circle').getBoundingClientRect();
+    const circle = poster.querySelector('.issue-disc').getBoundingClientRect();
+    const panel = poster.querySelector('.issue-panel').getBoundingClientRect();
     // Replace only the static instruments. The printed dot / groove texture
     // and the page header and footer still come from the shared rasterizer.
     poster.querySelector('.issue-art').style.visibility = 'hidden';
     return {
-      top:stage.top-origin.top, height:stage.height,
+      paintCover, waveWidth:origin.right-circle.left, waveBottom:panel.top-origin.top,
       margin:Math.min(grid.left-origin.left,origin.right-grid.right),
-      band:Math.floor(Math.min(grid.top-stage.top,stage.bottom-grid.bottom)),
       bg:color('bg'), line:color('line'), ink:color('ink'),
       disc:{x:circle.left-origin.left+circle.width/2, y:circle.top-origin.top+circle.height/2, radius:circle.width/2}
     };
   }
 
   function instruments(ctx, scene, time) {
-    const {top,height,margin,band,bg,line,ink} = scene;
+    const {top,height,margin,bg,line,ink} = scene;
     const phase = tau*time/duration;
     const unit = Math.max(2,Math.round(ctx.canvas.width/420));
     const step = unit*4;
@@ -61,23 +60,18 @@ const IssueMotion = (() => {
       ctx.translate(side ? ctx.canvas.width : 0, side ? top+height : top);
       if (side) ctx.rotate(Math.PI);
       const t = phase + side*1.1;
-      // A wide cover has narrow sides but spare rows above and below the grid.
-      if (ctx.canvas.width>ctx.canvas.height && band>=unit*2) {
-        ctx.fillStyle=line;
-        for (let x=margin; x<ctx.canvas.width-margin-step; x+=step) {
-          const envelope = .5 + .3*Math.sin(x*.016-2*t) + .2*Math.sin(x*.051+3*t);
-          ctx.fillRect(x,0,step-1,Math.floor(envelope*band/unit)*unit);
-        }
-      }
       ctx.beginPath();
       ctx.rect(0,0,Math.floor(margin),height);
+      // The open column above the headline gives the right wave more room.
+      const extent = side ? scene.waveWidth : margin;
+      if (side) ctx.rect(0,top+height-scene.waveBottom,extent,scene.waveBottom-top);
       ctx.clip();
       // A stepped amplitude envelope travelling along the edge of the sheet.
       for (let i=0; i*step<height*.52; i++) {
         const pulse = Math.sin(i*.44-3*t)*.23 + Math.cos(i*.22+2*t)*.18
           + Math.sin(i*1.31-t*4)*.10;
         const level = (.54+pulse) * (1-(i*step/(height*.52))**3);
-        const width = Math.round(margin*level/unit)*unit;
+        const width = Math.round(extent*level/unit)*unit;
         const y = height-(i+1)*step;
         ctx.fillStyle = line;
         ctx.fillRect(0,y,width,step);
@@ -172,7 +166,11 @@ const IssueMotion = (() => {
       return;
     }
     instruments(ctx,scene,time);
-    const {disc} = scene;
+    const {disc,top,height:stageHeight} = scene;
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(0,top,ctx.canvas.width,stageHeight);
+    ctx.clip();
     const step = Math.floor(time);
     const offset = [0,1,2,1,0];
     if (tiles.length>1) tiles.forEach(({x,y,width,height},i)=>{
@@ -185,8 +183,9 @@ const IssueMotion = (() => {
       ctx.translate(x-width/2,y-height/2);
       ctx.beginPath(); ctx.rect(0,0,width,height); ctx.clip();
       function slide(tile, distance) {
-        ctx.drawImage(still,tile.x-tile.width/2,tile.y-tile.height/2,tile.width,tile.height,
-          0,Math.round(distance*height*sign),width,height);
+        // The still has cropped sleeves at both edges. Slide the decoded
+        // original so no fragment of the masthead travels with the artwork.
+        scene.paintCover(ctx,{...tile,width,height,x:width/2,y:height/2+Math.round(distance*height*sign)});
       }
       slide(a,-ease);
       if (ease) slide(b,1-ease);
@@ -200,6 +199,7 @@ const IssueMotion = (() => {
       ctx.drawImage(still,-disc.x,-disc.y);
       ctx.restore();
     }
+    ctx.restore();
     if (overlay) ctx.drawImage(overlay,0,0);
   }
 

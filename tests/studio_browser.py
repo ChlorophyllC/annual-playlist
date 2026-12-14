@@ -20,6 +20,7 @@ with sync_playwright() as pw:
         errors = []
         page.on('pageerror', lambda exc: errors.append(str(exc)))
         page.route('https://**', lambda r: r.abort())
+        page.route('**/analytics.js', lambda r: r.fulfill(body='',content_type='application/javascript'))
         page.goto('http://127.0.0.1:8000/')
         page.click('#welcome-demo')
         page.wait_for_selector('.poster--basic')
@@ -84,6 +85,14 @@ with sync_playwright() as pw:
         for theme in ['01','02']:
             page.click('#tab-theme')
             page.click(f'[data-issue-theme="{theme}"]')
+            # The wave moves across the open margin, while its leftmost
+            # pixels stay filled. Stop one sample before the first sleeve.
+            edge_width = 4
+            if theme == '01':
+                poster = page.locator('#poster-mount .poster').bounding_box()
+                grid = page.locator('#poster-mount .issue-stage .poster-grid').bounding_box()
+                edge_width = int(160 * (grid['x'] - poster['x']) / poster['width']) - 1
+                assert edge_width > 0
             page.click('#page-next')
             page.click('#tab-export')
             page.select_option('#export-scope','all')
@@ -93,7 +102,7 @@ with sync_playwright() as pw:
             page.wait_for_function("document.querySelector('#export-downloads video')?.readyState>=2")
             assert page.locator('.issue-lead').count() == 1
             video = page.locator('#export-downloads video')
-            stats = video.evaluate("""async v=>{
+            stats = video.evaluate("""async (v,edgeWidth)=>{
               const ctx=document.createElement('canvas').getContext('2d');
               ctx.canvas.width=160;ctx.canvas.height=90;
               const frame=async t=>{
@@ -104,12 +113,11 @@ with sync_playwright() as pw:
               };
               const a=await frame(.02), b=await frame(1), c=await frame(3.92);
               function error(other){return a.reduce((sum,x,i)=>sum+Math.abs(other[i]-x),0)/a.length}
-              // Sample only the outer 2.5% of the video, away from all sleeves.
-              const edge = data => data.filter((_,i)=>Math.floor(i/4)%160<4);
+              const edge = data => data.filter((_,i)=>Math.floor(i/4)%160<edgeWidth);
               const start=edge(a), middle=edge(b);
               const background=start.reduce((sum,x,i)=>sum+Math.abs(middle[i]-x),0)/start.length;
               return [v.videoWidth,v.videoHeight,v.duration,error(b),error(c),background];
-            }""")
+            }""",edge_width)
             print(engine,'video dimensions, duration, motion, loop error, edge motion',stats,flush=True)
             assert stats[:2] == [1600,900] and 3.75 < stats[2] < 4.25
             assert stats[3] > 8 and stats[4] < 3
