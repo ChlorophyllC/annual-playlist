@@ -15,11 +15,12 @@
       document.documentElement.dataset.theme = saved === 'auto' ? (hour >= 6 && hour < 18 ? 'light' : 'dark') : saved;
     })();
   </script>
-  <link rel="stylesheet" href="app.css?v=1.4.0" />
+  <link rel="stylesheet" href="app.css?v=1.5.0" />
   <link rel="stylesheet" id="poster-style" href="poster.css?v=themes-01" />
   <link rel="stylesheet" data-poster-style href="themes/issues/kitschfork/style.css?v=themes-01">
   <link rel="stylesheet" data-poster-style href="themes/issues/studio/style.css?v=motion-02">
   <link rel="stylesheet" data-poster-style href="themes/issues/studio/orbit.css?v=orbit-01">
+  <link rel="stylesheet" data-poster-style href="themes/issues/playback/style.css?v=1.5.0">
   <link rel="stylesheet" data-poster-style href="themes/issues/studio/typography.css?v=motion-02">
 </head>
 <body>
@@ -31,6 +32,7 @@
       <p id="welcome-copy">选择已有歌单，或从零开始添加歌曲和专辑。</p>
       <div id="welcome-first" class="welcome-actions"><button id="welcome-import" class="primary" type="button">导入网易云歌单</button><button id="welcome-new" class="ghost" type="button">从零开始</button><button id="welcome-demo" type="button">体验示例</button></div>
       <div id="welcome-existing" class="welcome-actions" hidden><button id="welcome-enter" class="primary" type="button">进入上次榜单</button><button id="welcome-clear" class="ghost" type="button">清空缓存并重新开始</button></div>
+      <button type="button" class="welcome-play" data-enter-playback>互动浏览 · 打开分享工程 ↗</button>
       <div class="hint welcome-browser">建议使用桌面版 Chrome 制作和导出高清海报。</div>
     </div>
   </section>
@@ -40,6 +42,10 @@
       <span class="app-bar__mark" aria-hidden="true">♪</span>
       <span class="app-bar__title">年度歌单</span>
     </div>
+    <nav class="workspace-switch" aria-label="工作模式">
+      <button type="button" aria-current="page" disabled>编辑</button>
+      <button type="button" data-enter-playback>互动</button>
+    </nav>
     <div class="app-bar__workspace">
       <strong id="workspace-name">准备开始</strong>
       <span id="workspace-meta">选择导入歌单或从零开始</span>
@@ -132,12 +138,27 @@
         </section>
 
         <section id="panel-theme" class="panel-section" role="tabpanel" aria-labelledby="tab-theme" hidden>
-          <h3 class="group-label">年度特刊</h3>
+          <h3 class="group-label">特别企划</h3>
           <div id="issue-themes"></div>
           <div id="issue-options" hidden>
             <div id="issue-families" role="group" aria-label="设计分类" hidden></div>
             <span class="season-label" id="issue-theme-label">子主题</span>
             <div id="issue-variants" role="group" aria-labelledby="issue-theme-label"></div>
+            <div id="flow-options" hidden>
+              <div class="flow-range" role="group" aria-label="封面自动播放">
+                <label>起始名次<input id="flow-start" type="number" min="1" inputmode="numeric" required></label>
+                <label>结束名次<input id="flow-end" type="number" min="1" inputmode="numeric" required></label>
+                <label>播放顺序<select id="flow-order">
+                  <option value="forward">正序</option>
+                  <option value="reverse">逆序</option>
+                </select></label>
+              </div>
+              <div class="flow-info">
+                <span class="hint" id="flow-summary" aria-live="polite"></span>
+                <button type="button" id="flow-reset">恢复默认</button>
+              </div>
+            </div>
+            <button id="motion-preview" type="button" class="export-button" hidden>预览动态封面</button>
             <div id="issue-cover-type">封面类型 <strong></strong></div>
             <label for="issue-mode">分页方式</label>
             <select id="issue-mode">
@@ -295,15 +316,16 @@
           <button id="export-button" class="export-button primary" type="button">导出图片 ↓</button>
           <p class="hint">高清导出建议使用桌面版 Chrome。手机上建议先选 3200 px。</p>
           <div id="motion-options" hidden>
-            <h3 class="group-label">特刊动态封面</h3>
-            <button id="motion-preview" type="button" class="export-button">预览封面动效</button>
+            <h3 class="group-label">动态封面</h3>
             <button id="motion-export" type="button" class="export-button">导出封面短视频 ↓</button>
             <p class="hint" id="motion-hint">4 秒循环 · 无声 · 长边 1600 px。始终使用特刊首页，录制时请保持此页可见。</p>
           </div>
           <div id="export-downloads"></div>
 
           <h3 class="group-label">工程与备份</h3>
-          <button id="project-export" class="export-button ghost" type="button">下载工程文件 ↓</button>
+          <button id="project-share" class="export-button" type="button">下载互动分享包 ↓</button>
+          <p class="hint">仅打包当前榜单和压缩封面。在「互动」页打开即可翻阅。保留原图和编辑设置请下载完整工程。</p>
+          <button id="project-export" class="export-button ghost" type="button">下载完整工程 ↓</button>
           <label class="project-import-label" for="project-import">导入工程 ZIP</label>
           <input id="project-import" type="file" accept="application/zip,.zip">
 
@@ -353,13 +375,56 @@
   <section id="status" class="status" hidden role="status" aria-live="polite"><div id="status-text"></div><button id="status-close" type="button" aria-label="关闭提示">×</button></section>
   <div id="undo-bar" role="status" class="undo-bar" hidden><span id="undo-message"></span><button id="undo-delete" type="button">撤销</button></div>
 
+  <main id="playback-room" aria-label="互动浏览" hidden tabindex="-1">
+    <header class="room-head">
+      <nav class="workspace-switch" aria-label="工作模式">
+        <button id="room-back" type="button">编辑</button>
+        <button type="button" aria-current="page" disabled>互动</button>
+      </nav>
+      <div id="room-players" role="group" aria-label="播放器"></div>
+      <div class="room-actions">
+        <button id="room-open" type="button">打开工程</button>
+        <input id="room-file" type="file" accept="application/zip,.zip" hidden>
+        <button id="room-focus" type="button">沉浸模式</button>
+      </div>
+    </header>
+    <canvas id="room-light" width="3" height="4" aria-hidden="true"></canvas>
+    <button type="button" id="room-exit">退出沉浸</button>
+    <div id="room-source" hidden><span>正在浏览本地文件</span><button type="button" id="room-reset">回到我的榜单</button></div>
+    <p id="room-blank" hidden>打开 .annual.zip 工程文件，开始翻阅。</p>
+    <div class="room-layout">
+      <section class="room-stage" aria-label="播放器">
+        <div id="room-frame"></div>
+        <div id="room-colors" role="group" aria-label="机身颜色" hidden></div>
+        <p id="room-help"></p>
+        <div class="room-nav">
+          <button type="button" id="room-home">资料库</button>
+          <button type="button" data-skip="-1" aria-label="上一张">‹</button>
+          <button type="button" data-auto id="room-auto">自动翻阅</button>
+          <button type="button" data-skip="1" aria-label="下一张">›</button>
+          <output id="room-position" aria-live="polite"></output>
+        </div>
+      </section>
+      <section class="room-library" aria-label="全部作品">
+        <div class="room-heading"><h2 id="room-title"></h2><span id="room-total"></span></div>
+        <div class="room-project">
+          <button type="button" id="room-share">下载分享包 ↓</button>
+          <button type="button" id="room-apply">应用到海报</button>
+        </div>
+        <input id="room-search" type="search" placeholder="搜索作品或音乐人" aria-label="搜索作品或音乐人">
+        <div id="room-tracks"></div>
+        <p id="room-empty" hidden>没有匹配的作品</p>
+      </section>
+    </div>
+  </main>
+
   <dialog id="motion-dialog" class="dialog" aria-labelledby="motion-title">
     <form method="dialog" class="dialog__head">
       <h2 id="motion-title">动态封面</h2>
       <button type="button" id="motion-pause">暂停</button>
       <button class="dialog__close" aria-label="关闭动态预览">×</button>
     </form>
-    <canvas aria-label="4 秒循环封面预览"></canvas>
+    <canvas aria-label="循环封面预览"></canvas>
   </dialog>
   <dialog id="headline-dialog" class="dialog" aria-labelledby="headline-label">
     <form class="dialog-section dialog__body">
@@ -441,29 +506,33 @@
   <script src="assets.js"></script>
   <script>window.ANNUAL_PLAYLIST_ANALYTICS_TOKEN = '9af46092addc4ee9a75877b8e319dee3';</script>
   <script src="analytics.js"></script>
-  <script src="themes/registry.js?v=gallery-02"></script>
+  <script src="themes/registry.js?v=1.5.0"></script>
   <script src="themes/regular/catalog.js?v=themes-01"></script>
   <script src="themes/issues/kitschfork/theme.js?v=themes-01"></script>
   <script src="themes/issues/studio/gallery.js?v=gallery-02"></script>
   <script src="themes/issues/studio/orbit.js?v=motion-02"></script>
   <script src="themes/issues/studio/typography.js?v=motion-02"></script>
-  <script src="themes/issues/studio/theme.js?v=motion-02"></script>
+  <script src="themes/issues/playback/flow.js?v=1.5.0"></script>
+  <script src="themes/issues/studio/theme.js?v=1.5.0"></script>
+  <script src="themes/issues/playback/skin.js?v=1.5.0"></script>
+  <script src="themes/issues/playback/theme.js?v=1.5.0"></script>
+  <script src="themes/issues/playback/room.js?v=1.5.0"></script>
   <script src="themes/community/local.js?v=themes-01"></script>
   <script src="themes.js?v=themes-01"></script>
   <script src="albums.js"></script>
   <script src="sorting.js"></script>
-  <script src="layout.js?v=gallery-02"></script>
-  <script src="issue.js?v=type-01"></script>
+  <script src="layout.js?v=1.5.0"></script>
+  <script src="issue.js?v=1.5.0"></script>
   <script src="chroma.js?v=themes-01"></script>
-  <script src="poster.js?v=orbit-01"></script>
+  <script src="poster.js?v=1.5.0"></script>
   <script src="view.js?v=themes-01"></script>
-  <script src="design.js?v=orbit-01"></script>
+  <script src="design.js?v=1.5.0"></script>
   <script src="app.js?v=1.4.0"></script>
-  <script src="themes/issues/studio/motion.js?v=motion-02"></script>
-  <script src="motion.js?v=motion-01"></script>
-  <script src="export.js?v=1.4.0"></script>
+  <script src="themes/issues/studio/motion.js?v=1.5.0"></script>
+  <script src="motion.js?v=1.5.0"></script>
+  <script src="export.js?v=1.5.0"></script>
   <script src="text-export.js?v=1.4.0"></script>
-  <script src="project.js?v=1.4.0"></script>
+  <script src="project.js?v=1.5.0"></script>
   <script src="manual.js"></script>
 </body>
 </html>

@@ -99,10 +99,17 @@ const StudioMotion = (() => {
       if (disc) {
         ctx.fillStyle=s.spot;
         ctx.fillRect(x,y,w,h);
-        ctx.fillStyle=ctx.strokeStyle=s.bg;
+        ctx.fillStyle=s.bg;
         dot(ctx,x+w/2,mid,h*.115);
-        ctx.lineWidth=w*.009;
-        for (const r of [.30,.34,.38]) arc(ctx,x+w/2,mid,h*r);
+        // Safari can paint stroked circles outside the transformed half-page
+        // clip. Fill annuli with the same centreline and stroke width instead.
+        const halfWidth=w*.009/2;
+        for (const r of [.30,.34,.38]) {
+          ctx.beginPath();
+          ctx.arc(x+w/2,mid,h*r+halfWidth,0,tau);
+          ctx.arc(x+w/2,mid,h*r-halfWidth,0,tau,true);
+          ctx.fill('evenodd');
+        }
         ctx.fillStyle=s.spot;
         dot(ctx,x+w/2,mid,h*.025);
       } else stamp(ctx,s.sheet,b);

@@ -24,7 +24,8 @@ const ThemeRegistry = (() => {
           }
         }
       }
-      for (const name of ['frontLayout','composeFront','template','headline']) {
+      const methods=theme.pages ? ['pages','compose'] : ['frontLayout','composeFront','template','headline'];
+      for (const name of methods) {
         if (typeof theme[name] !== 'function') throw new Error('特刊缺少 ' + name);
       }
     }
@@ -68,10 +69,17 @@ const ThemeRegistry = (() => {
     }
     state.issueColors = colors;
     state.issueChoices = {...state.issueChoices};
+    // The original single player lived in Studio. Move just that selection
+    // and leave unrelated Studio paper, titles and saved chart order alone.
+    if (state.issueChoices.studio?.family==='flow') {
+      if(state.theme==='studio') state.theme='playback';
+      state.issueChoices.studio={...state.issueChoices.studio,family:'gallery'};
+      state.issueChoices.playback ??= {family:'flow',variants:{flow:'01'}};
+    }
     state.publications = Object.fromEntries(choices.filter(t => t.families && t.id !== 'annual').map(t => {
       const p = state.publications?.[t.id];
       return [t.id, {
-        issueFixed:p?.issueFixed === true,
+        issueFixed:t.id!=='playback' && p?.issueFixed === true,
         continuous:p?.continuous !== false,
         issueName:typeof p?.issueName === 'string' ? p.issueName.slice(0,28) : '',
         issueLogo:typeof p?.issueLogo === 'string' && /^data:image\/(png|jpeg|webp);base64,/i.test(p.issueLogo) ? p.issueLogo : null

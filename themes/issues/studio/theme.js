@@ -21,7 +21,8 @@
     ['azure','蓝墨','#e4edfc','#132d87','#153fc4'],
     ['moss','松林','#e6e9d6','#213d30','#366b45'],
     ['night','靛夜','#201d40','#eeebff','#d5f783'],
-    ['tangerine','柿橙','#ff572e','#211b18','#211b18']
+    ['tangerine','柿橙','#ff572e','#211b18','#211b18'],
+    ['classic','经典黑','#000000','#ffffff','#3296ef']
   ];
   ThemeRegistry.register({
     id:'studio', name:'Studio', caption:'原创设计特刊', kicker:'STUDIO  /  MUSIC',

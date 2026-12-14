@@ -92,6 +92,20 @@ def check_timing(page):
       scene.boxes=[{x:0,y:0,w:100,h:100}];
       draw(.265);
       if(pixel(50,20)[1]>5 || pixel(50,80)[1]<100) throw Error('scan left no exposure change');
+      // During the return turn the lower leaf still carries grooves, but
+      // none should cross the hinge onto the exposed red sleeve (Safari).
+      scene.kind='calendar';
+      scene.boxes=[{x:42,y:378,w:223,h:223}];
+      draw(.045+.36*.75);
+      const top=ctx.getImageData(42,378,223,110).data;
+      const bottom=ctx.getImageData(42,492,223,109).data;
+      const white=(value,i)=>i%4===2 && value>128;
+      if (top.some(white) || !bottom.some(white))
+        throw Error('calendar grooves not confined to lower leaf');
+      draw(.045+.36*.25);
+      if (!ctx.getImageData(42,378,223,110).data.some(white) ||
+          ctx.getImageData(42,492,223,109).data.some(white))
+        throw Error('calendar grooves not confined to upper leaf');
       scene.kind='ellipse';
       const widths=[];
       const paint=ctx.drawImage.bind(ctx);
@@ -107,7 +121,8 @@ def check_timing(page):
 
 
 def check_preview(page):
-    page.click('#tab-export')
+    page.click('#tab-theme')
+    assert page.locator('#panel-export #motion-preview').count()==0
     page.click('#motion-preview')
     canvas=page.locator('#motion-dialog[open] canvas')
     canvas.wait_for()
