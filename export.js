@@ -74,7 +74,7 @@
       }
       const origin = root.getBoundingClientRect();
       const scene = motion && IssueMotion.measure(root, origin);
-      const placements = images.map(img => {
+      const placements = images.filter(img=>!img.closest('.pb-split .poster-item:not(.chosen)')).map(img => {
         const rect = img.getBoundingClientRect();
         const css = getComputedStyle(img);
         const transform = getComputedStyle(img.parentElement).transform;
@@ -133,7 +133,7 @@
   // Use the native renderer with exactly the stylesheet and container used by
   // the preview. Scale the HTML before rasterizing it. WebKit can clip the
   // foreignObject or paint it at 1x if only the outer SVG viewBox is scaled.
-  async function rasterize(poster, ratio, longEdge, format, covers, artwork) {
+  async function rasterize(poster, ratio, longEdge, format, covers, artwork, playback) {
     const images = [...poster.querySelectorAll('img[data-cover]')];
     for (const img of poster.querySelectorAll('img')) {
       img.decoding = 'sync';
@@ -191,6 +191,11 @@
         throw new Error('画布未完整绘制，请降低分辨率或每页数量重试');
       }
       let sleeves=ctx;
+      if (scene?.kind==='flow') {
+        scene.playback=playback;
+        scene.duration=playback.duration;
+        scene.frame=layer().getContext('2d',{alpha:false,willReadFrequently:true});
+      }
       if (scene?.studio) {
         scene.sheet=layer();
         sleeves=scene.sheet.getContext('2d');
@@ -230,7 +235,7 @@
       const mime = format === 'jpeg' ? 'image/jpeg' : 'image/png';
       return await new Promise((resolve, reject) => canvas.toBlob(blob => blob ? resolve(blob) : reject(new Error('图片编码失败')), mime, .94));
     } finally {
-      for (const surface of [canvas,overlay,scene?.sheet,scene?.typeLayer]) {
+      for (const surface of [canvas,overlay,scene?.sheet,scene?.typeLayer,scene?.frame?.canvas,...(scene?.cache?.values() || [])]) {
         if (surface) surface.width=surface.height=0;
       }
     }
@@ -279,8 +284,10 @@
       const longEdge = motion ? 1600 : Number(document.getElementById('export-quality').value);
       const all = !motion && document.getElementById('export-scope').value === 'all';
       await document.fonts.ready;
-      const {title, ratio, snapshots} = window.captureChartPages(all,motion);
+      const {title, ratio, snapshots, playback} = window.captureChartPages(all,motion);
       if (motion && snapshots[0].layout.issue!=='front') throw new Error('请选择支持动态封面的特刊版式');
+      const flow=motion && snapshots[0].poster.dataset.cover==='flow';
+      const seconds=playback?.duration ?? 4;
       let skipped = 0;
       const safeTitle = (title || '年度歌单').replace(/[<>:"/\\|?*\x00-\x1f]/g, '_').slice(0, 70);
       const files = [];
@@ -291,14 +298,20 @@
         // headroom for 2×2 featured covers and for a rectangular fill crop.
         const {columns, rows, large} = page.layout;
         const {width, height} = posterSize(ratio);
-        const tile = Math.max(width / columns, height / rows) * longEdge / 1600;
-        const coverEdge = Math.min(1600, Math.ceil(tile * (large ? 2.2 : 1.1)));
+        const catalog=page.poster.dataset.player && page.layout.issue==='sheet';
+        const tile = (catalog ? height/rows : Math.max(width / columns, height / rows)) * longEdge / 1600;
+        const pocket=page.poster.dataset.player==='pocket' && !catalog;
+        const minimum=flow ? 800 : pocket ? longEdge*.30 : 0;
+        const coverEdge = Math.min(1600, Math.max(minimum,Math.ceil(tile * (large ? 2.2 : 1.1))));
+        if (!motion) {
+          for (const img of page.poster.querySelectorAll('.pb-split .poster-item:not(.chosen) img')) img.remove();
+        }
         const prepared = await prepareCovers(page, coverEdge, trigger);
         if (!prepared) return;
         skipped += prepared.skipped;
         const progress = `第 ${index + 1} / ${snapshots.length} 页`;
         setBusy(trigger, progress + '…');
-        const blob = await rasterize(page.poster, ratio, longEdge, format, prepared.covers, artwork);
+        const blob = await rasterize(page.poster, ratio, longEdge, format, prepared.covers, artwork, playback);
         if (previewOnly) return;
         page.poster = null;
         files.push({name: motion ? `${safeTitle}-封面.${IssueMotion.extension}` : `${safeTitle}-${String(page.page).padStart(2, '0')}.${format === 'jpeg' ? 'jpg' : 'png'}`, blob});
@@ -315,7 +328,7 @@
       }
       const link = document.createElement('a'); link.href = downloadURL;
       link.download = all ? `${safeTitle}.zip` : files[0].name; link.textContent = '再次下载'; downloads.append(link); link.click();
-      const result = motion ? '已生成 4 秒封面短视频。' : `已生成 ${files.length} 张图片，长边 ${longEdge} px。`;
+      const result = motion ? '已生成 '+seconds+' 秒封面短视频。' : `已生成 ${files.length} 张图片，长边 ${longEdge} px。`;
       if (skipped) showStatus(`${result} ${skipped} 张封面未取得，已保留空位。`);
       else showExportSuccess(result);
     } catch (error) {

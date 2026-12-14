@@ -1,5 +1,5 @@
-// Use the same layout and decoded sleeves as the still export. The background
-// instruments run on a four-second clock and need no external media or audio.
+// Use the same layout and decoded sleeves as the still export. A scene may
+// override the four-second loop without changing the shared playback clock.
 const IssueMotion = (() => {
   const tau = 2*Math.PI;
   const duration = 4;
@@ -16,6 +16,7 @@ const IssueMotion = (() => {
 
   function measure(root, origin) {
     const poster = root.querySelector('.issue-front');
+    if (poster.dataset.cover==='flow') return PlaybackFlow.measure(poster,origin);
     if (poster.classList.contains('poster--studio')) return StudioMotion.measure(poster,origin);
     const css = getComputedStyle(poster);
     const color = name=>css.getPropertyValue('--issue-'+name).trim();
@@ -149,9 +150,19 @@ const IssueMotion = (() => {
   }
 
   function draw(ctx, still, tiles, scene, overlay, time) {
+    // Publish a complete player frame with one blit. The preview and the
+    // capture stream never see intermediate wall, mask or sleeve draws.
+    if (scene.kind==='flow') {
+      const frame=scene.frame;
+      frame.drawImage(still,0,0);
+      PlaybackFlow.draw(frame,scene,time/scene.duration);
+      if (overlay) frame.drawImage(overlay,0,0);
+      ctx.drawImage(frame.canvas,0,0);
+      return;
+    }
     ctx.drawImage(still,0,0);
     if (scene.studio) {
-      StudioMotion.draw(ctx,scene,time/duration);
+      StudioMotion.draw(ctx,scene,time/(scene.duration || duration));
       if (overlay) ctx.drawImage(overlay,0,0);
       return;
     }
@@ -199,14 +210,18 @@ const IssueMotion = (() => {
     const canvas=dialog.querySelector('canvas');
     canvas.width=still.width; canvas.height=still.height;
     const ctx=canvas.getContext('2d',{alpha:false});
+    const seconds=scene.duration || duration;
+    canvas.setAttribute('aria-label',seconds+' 秒循环封面预览');
     let frame, start=performance.now(), pausedAt=null;
     pause.textContent='暂停';
     try {
       await new Promise((resolve,reject)=>{
+        function paint() {
+          draw(ctx,still,tiles,scene,overlay,((performance.now()-start)/1000)%seconds);
+        }
         function tick() {
           try {
-            const time=((performance.now()-start)/1000)%duration;
-            draw(ctx,still,tiles,scene,overlay,time);
+            paint();
             frame=requestAnimationFrame(tick);
           } catch (error) { reject(error); }
         }
@@ -236,6 +251,7 @@ const IssueMotion = (() => {
 
   async function record(still, tiles, scene, overlay) {
     if (!mime) throw new Error('浏览器不支持视频录制');
+    const seconds=scene.duration || duration;
     const video = document.createElement('canvas');
     video.width=still.width; video.height=still.height;
     const ctx=video.getContext('2d',{alpha:false});
@@ -257,9 +273,9 @@ const IssueMotion = (() => {
         function tick() {
           try {
             const t=(performance.now()-start)/1000;
-            if (t>=duration) { recorder.stop(); return; }
+            if (t>=seconds) { recorder.stop(); return; }
             draw(ctx,still,tiles,scene,overlay,t);
-            setBusy(button,`正在录制 · ${Math.floor(t*100/duration)}%`);
+            setBusy(button,`正在录制 · ${Math.floor(t*100/seconds)}%`);
             frame=requestAnimationFrame(tick);
           } catch(error) { reject(error); }
         }

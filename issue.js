@@ -73,11 +73,11 @@ function composeIssue({poster, head, grid, footer, state, format, total, albumMo
   const type = (albumMode ? 'ALBUM' : 'SONG') + (total === 1 ? '' : 'S');
   const folio = n => String(n).padStart(2, '0');
   const section = {
-    front:'THE ANNUAL ISSUE', sheet:family.label?.toUpperCase() || series.name, lead:start ? 'SPOTLIGHT' : albumMode ? 'ALBUM OF THE YEAR' : 'SONG OF THE YEAR',
+    front:variant.frontLabel || 'THE ANNUAL ISSUE', sheet:family.label?.toUpperCase() || series.name, lead:start ? 'SPOTLIGHT' : albumMode ? 'ALBUM OF THE YEAR' : 'SONG OF THE YEAR',
     focus:'IN FOCUS', notes:'LISTENING NOTES', chart:'THE SHORTLIST', index:'FULL INDEX'
   }[issue];
   const sectionKey = issue === 'lead' && start ? 'spotlight' : issue;
-  const sheetPrefix = issue === 'sheet' && family.id !== 'gallery' ? prefix+family.id+':' : prefix;
+  const sheetPrefix = (issue === 'sheet' && family.id !== 'gallery') || (issue === 'front' && variant.frontLabel) ? prefix+family.id+':' : prefix;
   mast.insertBefore(editable('span','issue-section',section,sheetPrefix+'section:'+sectionKey,'栏目名'), mast.lastChild);
   head.replaceChildren(mast);
   footer.replaceChildren(signature, editable('span','', `${folio(page+1)}   /   ${folio(pages)}`,

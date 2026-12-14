@@ -1,4 +1,4 @@
-(() => {
+const ChartProject = (() => {
   const button = document.getElementById('project-export'), input = document.getElementById('project-import'), importLabel = document.querySelector('.project-import-label');
   let downloadUrl;
   const encoder = new TextEncoder(), decoder = new TextDecoder();
@@ -82,33 +82,125 @@
       saveImage(payload.playlist,'basicBackground');
       payload.assetCount=assetCount;
       files.unshift(['project.json',JSON.stringify(payload)]);
-      const blob=zipStore(files);if(downloadUrl)URL.revokeObjectURL(downloadUrl);downloadUrl=URL.createObjectURL(blob);
-      const link=document.createElement('a');link.href=downloadUrl;link.download=`${(payload.playlist.playlist.name||'年度歌单').replace(/[<>:"/\\|?*]/g,'_')}.annual.zip`;link.click();
+      download(zipStore(files),payload.playlist.playlist.name);
       showExportSuccess(assetCount?`工程 ZIP 已保存：歌单和设置在 project.json，${assetCount} 张自定义图片单独放在 assets/。在线封面保留链接，不重复打包。`:'工程 ZIP 已保存。在线封面只保留来源链接，没有重复打包图片。');
     }catch(error){showStatus(`保存失败：${error.message}`,true);}finally{clearBusy(button);}
   });
+  function download(blob,title) {
+    if(blob.size>100*1024*1024)throw new Error('文件超过 100 MB，请减少作品数量');
+    if(downloadUrl) URL.revokeObjectURL(downloadUrl);
+    downloadUrl=URL.createObjectURL(blob);
+    const link=document.createElement('a');
+    link.href=downloadUrl;
+    link.download=(title || '年度歌单').replace(/[<>:"/\\|?*]/g,'_').slice(0,88)+'.annual.zip';
+    link.click();
+  }
+
+  // Share archives always carry their own covers. Use the normal project
+  // reader, but never restore someone else's file into the editor implicitly.
+  async function thumbnail(url) {
+    const image=new Image();
+    image.src=await ChartAssets.cover(url,480);
+    await image.decode();
+    const scale=Math.min(1,480/Math.max(image.naturalWidth,image.naturalHeight));
+    const canvas=document.createElement('canvas');
+    canvas.width=Math.max(1,Math.round(scale*image.naturalWidth));
+    canvas.height=Math.max(1,Math.round(scale*image.naturalHeight));
+    const ctx=canvas.getContext('2d');
+    ctx.fillStyle='#fff';
+    ctx.fillRect(0,0,canvas.width,canvas.height);
+    ctx.imageSmoothingQuality='high';
+    ctx.drawImage(image,0,0,canvas.width,canvas.height);
+    const blob=await new Promise(resolve=>canvas.toBlob(resolve,'image/jpeg',.82));
+    canvas.width=canvas.height=0;
+    if(!blob)throw new Error('封面压缩失败');
+    return new Uint8Array(await blob.arrayBuffer());
+  }
+  async function share(chart,trigger) {
+    if(!chart || !chart.rows.length) return showStatus('请先添加作品',true);
+    if(trigger.disabled)return;
+    setBusy(trigger,'正在打包…');
+    try{
+      const {rows,albums,title,id,range,metal,coverMode,showRanks}=chart;
+      const uid='manual:'+crypto.randomUUID(), key=uid+(albums?':albums':'');
+      const edits={title}, files=[], paths=new Map();
+      const items=rows.map((row,i)=>{
+        const n=i+1,artists=[{name:row.artist}];
+        if(row.cover && !paths.has(row.cover))paths.set(row.cover,'assets/'+(paths.size+1)+'.jpg');
+        const album={id:n,name:row.name,cover:paths.get(row.cover)||''};
+        const itemKey=albums?'album:'+n:'item:'+n+':'+i;
+        if(row.rank!=null)edits[itemKey+':rank']=row.rank;
+        return {id:n,position:i,kind:albums?'album':'song',matched:true,name:row.name,artists,album,duration:row.duration};
+      });
+      if(rows.length>5000 || paths.size>=5000)throw new Error('分享包最多支持 5000 项和 4999 张不同封面');
+      const queue=paths.entries();
+      let bytes=0,failure;
+      async function worker(){
+        while(!failure){
+          const job=queue.next();
+          if(job.done)return;
+          const [url,path]=job.value;
+          let cover;
+          try {cover=await thumbnail(url);}
+          catch {failure='第 '+(rows.findIndex(row=>row.cover===url)+1)+' 项封面无法打包，请检查图片或网络后重试';return;}
+          bytes+=cover.length;
+          if(bytes>100*1024*1024){failure='分享包超过 100 MB，请减少作品数量';return;}
+          files.push([path,cover]);
+          setBusy(trigger,'封面 '+files.length+'/'+paths.size);
+        }
+      }
+      await Promise.all(Array.from({length:3},worker));
+      if(failure)throw new Error(failure);
+      const payload={
+        format:'annual-playlist-project',version:2,assetCount:files.length,exportedAt:new Date().toISOString(),
+        playlist:{playlist:{id:uid,name:title,count:items.length},sourceCount:items.length,items},
+        design:{theme:'playback',chartType:albums?'albums':'songs',ratio:'portrait',coverMode,showRanks,
+          textEdits:{[key]:edits},issueChoices:{playback:{family:'flow',variants:{flow:id}}},
+          issueColors:{'playback.flow.03':metal},flowPlayback:{[key]:range}}
+      };
+      const blob=zipStore([['project.json',JSON.stringify(payload)],...files]);
+      download(blob,(title || '歌单')+'-互动');
+      showStatus('分享包已下载，'+items.length+' 项 · '+(blob.size/1048576).toFixed(2)+' MB。在互动页打开即可浏览。');
+    }catch(error){showStatus(error.message,true);}
+    finally{clearBusy(trigger);}
+  }
+
+  async function read(file) {
+    if(!file.name.toLowerCase().endsWith('.zip'))throw new Error('请打开 .annual.zip 工程文件');
+    const entries=await unzipStore(file),json=entries.get('project.json');if(!json)throw new Error('ZIP 缺少 project.json');
+    const payload=JSON.parse(decoder.decode(json));
+    if(!Array.isArray(payload?.playlist?.items) || payload.playlist.items.length>5000)
+      throw new Error('工程作品列表无效');
+    const images=new Map();
+    const restoreImage=value=>{
+      if(typeof value!=='string'||!value.startsWith('assets/'))return value;
+      if(images.has(value))return images.get(value);
+      const bytes=entries.get(value);if(!bytes)throw new Error(`ZIP 缺少资源：${value}`);
+      const ext=value.split('.').pop().toLowerCase(),mime=ext==='jpg'||ext==='jpeg'?'image/jpeg':ext==='webp'?'image/webp':ext==='png'?'image/png':'';if(!mime)throw new Error('资源图片格式无效');
+      let binary='';
+      for(let i=0;i<bytes.length;i+=0x8000)binary+=String.fromCharCode(...bytes.subarray(i,i+0x8000));
+      const data=`data:${mime};base64,${btoa(binary)}`;
+      images.set(value,data);
+      return data;
+    };
+    for(const item of payload.playlist?.items||[])if(item.album)item.album.cover=restoreImage(item.album.cover);
+    for(const cover of Object.values(payload.playlist?.coverOverrides||{}))cover.data=restoreImage(cover.data);
+    if (payload.playlist?.basicBackground) payload.playlist.basicBackground=restoreImage(payload.playlist.basicBackground);
+    if (payload.design?.issueLogo) payload.design.issueLogo=restoreImage(payload.design.issueLogo);
+    for (const pub of Object.values(payload.design?.publications || {})) {
+      if (pub?.issueLogo) pub.issueLogo=restoreImage(pub.issueLogo);
+    }
+    return validate(payload);
+  }
   input.addEventListener('change',async()=>{
     const file=input.files?.[0];if(!file)return;
     input.disabled=true;setBusy(importLabel,'正在导入…');
     try {
-      if(file.name.toLowerCase().endsWith('.zip')) {
-        const entries=await unzipStore(file),json=entries.get('project.json');if(!json)throw new Error('ZIP 缺少 project.json');
-        const payload=JSON.parse(decoder.decode(json));
-        const restoreImage=value=>{
-          if(typeof value!=='string'||!value.startsWith('assets/'))return value;
-          const bytes=entries.get(value);if(!bytes)throw new Error(`ZIP 缺少资源：${value}`);
-          const ext=value.split('.').pop().toLowerCase(),mime=ext==='jpg'||ext==='jpeg'?'image/jpeg':ext==='webp'?'image/webp':ext==='png'?'image/png':'';if(!mime)throw new Error('资源图片格式无效');
-          let binary='';for(let i=0;i<bytes.length;i+=0x8000)binary+=String.fromCharCode(...bytes.subarray(i,i+0x8000));return `data:${mime};base64,${btoa(binary)}`;
-        };
-        for(const item of payload.playlist?.items||[])if(item.album)item.album.cover=restoreImage(item.album.cover);
-        for(const cover of Object.values(payload.playlist?.coverOverrides||{}))cover.data=restoreImage(cover.data);
-        if (payload.playlist?.basicBackground) payload.playlist.basicBackground=restoreImage(payload.playlist.basicBackground);
-        if (payload.design?.issueLogo) payload.design.issueLogo=restoreImage(payload.design.issueLogo);
-        for (const pub of Object.values(payload.design?.publications || {})) {
-          if (pub?.issueLogo) pub.issueLogo=restoreImage(pub.issueLogo);
-        }
-        await window.loadProjectState(validate(payload));showStatus(`工程已恢复，${payload.assetCount||0} 张自定义图片已载入；在线封面按原链接加载。`);
-      } else throw new Error('请导入当前版本的工程 ZIP 文件');
-    }catch(error){showStatus(`导入失败：${error.message}`,true);}finally{input.value='';input.disabled=false;clearBusy(importLabel);}
+      const payload=await read(file);
+      await window.loadProjectState(payload);
+      showStatus('工程已恢复，已载入 '+(payload.assetCount||0)+' 张图片。');
+    }catch(error){showStatus('导入失败，'+error.message,true);}
+    finally{input.value='';input.disabled=false;clearBusy(importLabel);}
   });
+  return {read,share};
 })();

@@ -7,7 +7,7 @@ function posterSize(ratio) {
 // One layout for the interactive poster and detached export pages.
 function buildPoster({
   state, items, page, format, pages, albumMode, selectedTheme, exporting, wallpaper,
-  defaultTitle, titleSize, editable, ratingNode, installCustomElement, imported, review, headline, editHeadline
+  defaultTitle, titleSize, editable, ratingNode, installCustomElement, imported, review, headline, editHeadline, playback
 }) {
   const $ = id => document.getElementById(id);
   const text = (tag, className, content) => {
@@ -193,7 +193,9 @@ function buildPoster({
     }
   }
   if (theme.id === 'chroma') CoverColors.decorate(poster,footer,pageItems,text);
-  if (ThemeRegistry.isIssue(theme.id)) {
+  if (format.issue && config.compose) {
+    config.compose({poster,head,grid,footer,state,format,pageItems,page,pages,albumMode,text,playback});
+  } else if (ThemeRegistry.isIssue(theme.id) && !config.compose) {
     poster.classList.add('poster--annual');
     composeIssue({poster, head, grid, footer, state, format, total:items.length, albumMode, text, page, pages, editable, headline, editHeadline});
   }

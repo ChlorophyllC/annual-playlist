@@ -130,6 +130,7 @@ function issuePages(state, total) {
     pages.push({issue, label, start, count, columns, rows:Math.ceil(count / columns)});
   }
   const {series,variant} = ThemeRegistry.selection(state);
+  if (series.pages) return series.pages(state,total);
   const {columns,rows,slots} = series.frontLayout(state,variant,total);
   pages.push({issue:'front', label:'封面', start:0, count:Math.min(slots,total), columns, rows, slots});
   if (variant.sequence && ThemeRegistry.publication(state).continuous !== false) {

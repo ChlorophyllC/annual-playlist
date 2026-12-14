@@ -229,11 +229,11 @@
     });
     return node;
   }
-  function chartData() {
-    const chart = state.chartType === 'albums' ? buildAlbumChart(data.items) : {items: data.items.filter(item => item.kind !== 'album'), unresolved: []};
-    const overrides = data.coverOverrides || {};
+  function chartData(source=data,design=state) {
+    const chart = design.chartType === 'albums' ? buildAlbumChart(source.items) : {items: source.items.filter(item => item.kind !== 'album'), unresolved: []};
+    const overrides = source.coverOverrides || {};
     chart.items = chart.items.map(item => {
-      const cover = overrides[chartItemKey(item, state.chartType)];
+      const cover = overrides[chartItemKey(item, design.chartType)];
       return cover ? {...item, album: {...item.album, cover: cover.data || cover.source || '', sourceCover: cover.source || ''}} : item;
     });
     return chart;
@@ -351,11 +351,13 @@
     $('page-info').dataset.short = items.length ? `${page + 1} / ${pages}` : '0 / 0';
     $('page-prev').disabled = page === 0; $('page-next').disabled = page === pages - 1;
     if (!options.skipList) renderList(items, albumMode, format);
+    PlaybackRoom.ready();
     $('preview-source').textContent = `${imported ? '你的歌单' : '示例歌单'} / ${data.playlist.name}`;
   }
   function makePage(number, exporting, format) {
     return buildPoster({
       state, items: currentItems, page: number, format, wallpaper:data.basicBackground,
+      playback:state.theme==='playback' ? flowPlayback() : null,
       pages: format.pages, review: key => edits()[key + ":review"],
       headline: edits()[headlineKey()], editHeadline: !exporting && !sorting ? openHeadline : null,
       albumMode: state.chartType === 'albums', selectedTheme: activeTheme(),
@@ -833,7 +835,7 @@
         const btn = text('button','',family.label ? v.id+' '+v.label : v.id);
         btn.type = 'button';
         btn.dataset.issueTheme = v.id;
-        btn.dataset.cover = v.cover;
+        btn.dataset.cover = v.player || v.cover;
         btn.title = '封面类型 · ' + v.label;
         btn.onclick = () => {
           ThemeRegistry.choose(state,family.id,v.id);
@@ -933,13 +935,122 @@
     });
   }
 
+  // Browsing someone else's project must never write it into the editor draft.
+  function playerDesign(id,metal,base=state) {
+    const design={...base,theme:'playback',art:'covers',
+      issueColors:{...base.issueColors,'playback.flow.03':metal}};
+    ThemeRegistry.choose(design,'flow',id);
+    return design;
+  }
+  function collection(project) {
+    const source=project ? project.playlist : data;
+    const base=project ? project.design : state;
+    if(!source) return null;
+    const albums=base.chartType==='albums';
+    const key=String(source.playlist.id)+(albums ? ':albums' : '');
+    const fields=base.textEdits?.[key] || {};
+    const items=project ? applyChartOrder(chartData(source,base).items,base.orders[key] || [],base.chartType) : currentItems;
+    if(!items.length)return null;
+    const selection={...base,theme:'playback'};
+    const {variant}=ThemeRegistry.selection(selection);
+    ThemeRegistry.choose(selection,'flow','03');
+    const range=PlaybackFlow.playback(items.length,base.flowPlayback?.[key]);
+    const title=fields.title ?? source.playlist.name ?? '';
+    return {
+      id:variant.id,metal:issuePalette(selection).id,range,albums,
+      build(id,metal) {
+        const design={...playerDesign(id,metal,base),ratio:'portrait',customElements:[]};
+        const plan=issuePages(design,items.length);
+        return buildPoster({
+          state:design,items,format:plan[0],page:0,pages:plan.length,playback:range,
+          selectedTheme:'playback',albumMode:albums,defaultTitle:()=>title,titleSize:()=>'',
+          editable:(tag,cls,fallback,field)=>text(tag,cls,fields[field] ?? fallback)
+        });
+      },
+      // A share copy is a snapshot of just the visible chart, including edited
+      // names and order. No other charts, image sources or draft metadata.
+      snapshot(id,metal) {
+        const rows=items.map((item,i)=>{
+          const key=albums ? 'album:'+item.id : 'item:'+item.id+':'+(item.localId ?? item.position ?? i+1);
+          return {name:fields[key+':name'] ?? item.name ?? '未匹配歌曲',
+            artist:fields[key+':artist'] ?? (item.artists || []).map(a=>a.name).join(' / '),
+            rank:fields[key+':rank'],cover:item.album?.cover,duration:albums ? 0 : Number(item.duration)||0};
+        });
+        return {title,albums,rows,id,metal,range,showRanks:base.showRanks!==false,coverMode:base.coverMode};
+      }
+    };
+  }
+  PlaybackRoom.connect({
+    collection,
+    apply(id,metal) {
+      state=playerDesign(id,metal);
+      page=0;
+      issueCollapsed=false;
+      $('export-art').value='covers';
+      save(); render();
+      $('tab-theme').click();
+    }
+  });
+
+  function flowPlayback() {
+    return PlaybackFlow.playback(currentItems.length,state.flowPlayback?.[editKey()]);
+  }
+  function syncMotion(flow) {
+    const playback=flow && flowPlayback();
+    let summary='始终使用特刊首页';
+    if (flow) {
+      const {start,end,reverse,duration}=playback;
+      for (const [key,value] of [['flow-start',start],['flow-end',end]]) {
+        $(key).max=currentItems.length;
+        $(key).value=value;
+      }
+      $('flow-order').value=reverse ? 'reverse' : 'forward';
+      $('flow-order').disabled=currentItems.length===1;
+      summary=start===end ? '第 '+start+' 名' : '第 '+start+' 名 → 第 '+end+' 名';
+      $('flow-summary').textContent=summary+' · '+duration+' 秒';
+    }
+    if (!$('motion-export').disabled) $('motion-hint').textContent=(flow ? playback.duration : 4)+
+      ' 秒循环 · 无声 · 长边 1600 px。'+summary+'。录制时请保持此页可见。';
+  }
+  function setFlowPlayback(value) {
+    const saved={...state.flowPlayback};
+    if (value) saved[editKey()]=value;
+    else delete saved[editKey()];
+    state.flowPlayback=saved;
+    save();
+    render({skipList:true});
+  }
+  for (const key of ['start','end']) {
+    const input=$('flow-'+key);
+    input.addEventListener('change',()=>{
+      if (!input.checkValidity() || !Number.isSafeInteger(input.valueAsNumber)) {
+        syncMotion(true);
+        showStatus('名次需为 1 到 '+currentItems.length+' 之间的整数',true);
+        return;
+      }
+      const {start,end,reverse}=flowPlayback();
+      setFlowPlayback({start,end,reverse,[key]:input.valueAsNumber});
+    });
+  }
+  $('flow-order').addEventListener('change',()=>{
+    const {start,end}=flowPlayback();
+    setFlowPlayback({start:end,end:start,reverse:$('flow-order').value==='reverse'});
+  });
+  $('flow-reset').addEventListener('click',()=>setFlowPlayback(null));
+
   function syncIssue(format) {
     const {series,family,variant} = ThemeRegistry.selection(state);
-    $('motion-options').hidden = !format.issue || !variant.motion;
+    $('motion-preview').hidden = $('motion-options').hidden = !format.issue || !variant.motion;
+    const flow=!!format.issue && variant.cover==='flow';
+    $('flow-options').hidden=!flow;
+    syncMotion(flow);
     syncIssuePanel();
     if (!ThemeRegistry.isIssue(state.theme)) return;
     syncEditions(series,family,variant);
     const publication = ThemeRegistry.publication(state);
+    const player=series.id==='playback';
+    $('issue-options').classList.toggle('playback-options',player);
+    $('issue-colors').hidden=player && variant.player!=='pocket';
     $('issue-name').placeholder = series.name;
     $('issue-cover-type').hidden = !format.issue || Boolean(family.label);
     $('issue-cover-type').querySelector('strong').textContent = variant.label;
@@ -948,7 +1059,8 @@
     $('issue-mode').value = format.continuous ? 'continuous' : format.issue ? 'auto' : 'fixed';
     const hint = $('issue-sequence-hint');
     hint.hidden = !format.continuous;
-    if (format.continuous) {
+    if (player) hint.hidden=true;
+    else if (format.continuous) {
       const lead = variant.sequence.includeFront ? '封面已列出曲目，内页接排' : '独立封面，内页从第 1 名开始';
       hint.textContent = format.pages === 1 ? '全部曲目已在封面列出。'
         : `${lead}。内页每页最多 ${variant.sequence.size} 项。`;
@@ -962,7 +1074,7 @@
     $('issue-sections').hidden = !plan || !!format.continuous;
     if (plan && !format.continuous) syncBands(plan);
     const palette = issuePalette(state);
-    $('issue-color-name').textContent = '特刊配色 · ' + palette.name;
+    $('issue-color-name').textContent = (player ? '机身颜色 · ' : '特刊配色 · ') + palette.name;
     for (const btn of $('issue-swatches').children) {
       btn.setAttribute('aria-pressed', String(btn.dataset.palette === palette.id));
     }
@@ -1074,6 +1186,10 @@
     const select = $('poster-per-page'), value = String(state.perPage);
     if (![...select.options].some(option => option.value === value)) select.add(new Option(value + ' 项',value));
     select.value = value;
+    if (format.issue && state.theme==='playback') {
+      $('layout-summary').textContent='资料库封面与曲目列表 · 共 '+format.pages+' 页';
+      return;
+    }
     if (format.issue) {
       $('layout-summary').textContent = `${format.continuous ? '连续海报' : '特刊自动分级'} · 共 ${format.pages} 页。要自定排版，请在「主题」切换到「常规排版」。`;
       return;
@@ -1115,6 +1231,7 @@
     const numbers = all ? Array.from({length: count}, (_, i) => i) : [frontOnly ? 0 : page];
     return {
       title: edits().title ?? defaultTitle(), ratio: state.ratio,
+      playback:frontOnly && ThemeRegistry.selection(state).variant.cover==='flow' ? flowPlayback() : null,
       snapshots: numbers.map(i => {
         const format = layout(i, plan);
         return {page:i + 1, poster:makePage(i, true, format), layout:format};
@@ -1160,7 +1277,7 @@
     design.localTheme = (design.localTheme != null || design.theme === 'local') ? LocalTheme.validate(design.localTheme) : null;
     $('local-message').textContent = '';
     normalizePosterLayout(design);
-    state = {...state, textEdits:{}, themeOptions:{}, galleryLayout:{}, issueLogo:null, issueYear:null, issueName:'', issueFixed:false, issueRanges:{}, issueColors:{}, issueTheme:'01', basicColor:null, basicOpacity:65, chromaSort:'hue', ...design};
+    state = {...state, textEdits:{}, themeOptions:{}, galleryLayout:{}, issueLogo:null, issueYear:null, issueName:'', issueFixed:false, issueRanges:{}, issueColors:{}, flowPlayback:{}, issueTheme:'01', basicColor:null, basicOpacity:65, chromaSort:'hue', ...design};
     syncGallery();
     if (!['framed', 'simple'].includes(state.galleryVariant)) state.galleryVariant = 'framed';
     for (const [id, property] of [['chart-type','chartType'],['poster-title','title'],['poster-signature','signature'],['poster-ratio','ratio'],['poster-cover-mode','coverMode'],['export-art','art'],['editorial-palette','editorialPalette'],['editorial-bg','editorialBg'],['editorial-accent','editorialAccent']]) {
