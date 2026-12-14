@@ -127,8 +127,8 @@ git commit -m "Describe the change"
 # 准备发布时
 git switch main
 git merge --no-ff develop
-git tag -a v1.5.0 -m "Annual Playlist v1.5.0"
-git push --atomic origin develop main v1.5.0
+git tag -a v1.5.1 -m "Annual Playlist v1.5.1"
+git push --atomic origin develop main v1.5.1
 git switch develop
 ```
 

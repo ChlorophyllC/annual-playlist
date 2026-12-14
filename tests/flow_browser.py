@@ -162,6 +162,29 @@ def video(p,reverse=False):
     p.click('#status-close')
 
 
+def touch_wheel(p):
+    # A mouse in a mobile viewport doesn't trigger implicit touch capture.
+    session=p.context.new_cdp_session(p)
+    try:
+        wheel=p.locator('#room-frame .pb-wheel').bounding_box()
+        for start,direction,expected in [(0,1,29),(-math.pi/2,-1,2)]:
+            # Keep one finger down across two revolutions, starting on a key.
+            for j in range(97):
+                a=start+direction*j*math.pi/24
+                point={'x':wheel['x']+wheel['width']*(.5+.4*math.cos(a)),
+                       'y':wheel['y']+wheel['height']*(.5+.4*math.sin(a))}
+                session.send('Input.dispatchTouchEvent', {
+                    'type':'touchMove' if j else 'touchStart','touchPoints':[point]})
+            session.send('Input.dispatchTouchEvent',{'type':'touchEnd','touchPoints':[]})
+            assert p.inner_text('#room-position')==f'{expected} / 64'
+        p.tap('#room-frame .pb-right')
+        assert p.inner_text('#room-position')=='3 / 64'
+        p.tap('#room-frame .pb-left')
+        assert p.inner_text('#room-position')=='2 / 64'
+    finally:
+        session.detach()
+
+
 def room(p,mobile):
     # Opening a player from a regular poster is a local, temporary view.
     p.click('#tab-theme')
@@ -256,6 +279,8 @@ def room(p,mobile):
     p.wait_for_timeout(590)
     p.click('#room-frame .pb-right')
     at(2)
+    if mobile and p.context.browser.browser_type.name=='chromium':
+        touch_wheel(p)
     # Circular gesture starts on a button and passes another one.
     wheel=p.locator('#room-frame .pb-wheel').bounding_box()
     for j in range(17):

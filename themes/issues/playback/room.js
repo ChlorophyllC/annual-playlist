@@ -328,7 +328,11 @@ const PlaybackRoom = (() => {
     }
     listen(frame,'pointerup',release);
     listen(frame,'pointercancel',release);
-    listen(frame,'lostpointercapture',release);
+    listen(frame,'lostpointercapture',e=>{
+      // Touch implicitly captures the initial wheel/button. Its loss bubbles
+      // here when the frame takes over after the first notch.
+      if(e.target===frame)release(e);
+    });
     mount(id);
     if(autoStart && !reduced)timer=setTimeout(toggle,800);
     return ()=>{
