@@ -660,9 +660,13 @@
   let issueCollapsed = false;
   function syncIssuePanel() {
     const open = ThemeRegistry.isIssue(state.theme) && !issueCollapsed;
-    $('issue-options').hidden = !open;
-    for (const button of $('issue-themes').children) {
-      button.setAttribute('aria-expanded', String(open && state.theme === button.dataset.theme));
+    const panel = $('issue-options');
+    panel.hidden = !open;
+    for (const button of $('issue-themes').querySelectorAll(':scope > .theme-choice')) {
+      const expanded = open && state.theme === button.dataset.theme;
+      button.setAttribute('aria-expanded', String(expanded));
+      // Move the shared controls only on a theme switch so edits retain focus.
+      if (expanded && button.nextElementSibling !== panel) button.after(panel);
     }
   }
   themes.forEach(theme => {
@@ -688,6 +692,9 @@
         state.issueYear ||= new Date().getFullYear();
       }
       state.theme = theme.id; save(); render();
+      // WebKit can leave the selected card above the viewport when the
+      // previous panel collapses higher up the list.
+      if (theme.families) button.scrollIntoView({block:'nearest'});
     });
     if (theme.id === 'local') button.hidden = true;
     if (theme.author) button.querySelector('small').textContent += ' · ' + theme.author;
@@ -811,7 +818,11 @@
         };
         return btn;
       }));
-      swatches.replaceChildren(...series.palettes.map(palette => {
+    }
+    const deck = variant.palettes ? groupKey+'.'+variant.id : series.id;
+    if (swatches.dataset.deck !== deck) {
+      swatches.dataset.deck = deck;
+      swatches.replaceChildren(...(variant.palettes || series.palettes).map(palette => {
         const button = text('button', '', '');
         button.type = 'button';
         button.title = palette.name;
@@ -820,7 +831,7 @@
         for (const key of ['bg','panel']) button.style.setProperty('--sw-'+key, palette[key]);
         button.style.setProperty('--sw-text', palette.face);
         button.onclick = () => {
-          state.issueColors[ThemeRegistry.selection(state).key] = palette.id;
+          state.issueColors[issuePaletteKey(state)] = palette.id;
           save(); render({skipList:true});
         };
         return button;
@@ -1037,12 +1048,19 @@
     setFlowPlayback({start:end,end:start,reverse:$('flow-order').value==='reverse'});
   });
   $('flow-reset').addEventListener('click',()=>setFlowPlayback(null));
+  $('flow-pages').addEventListener('change', e => {
+    const first=layout().start;
+    state.flowPages=e.target.value;
+    page=pageForItem(first);
+    save(); render({skipList:true});
+  });
 
   function syncIssue(format) {
     const {series,family,variant} = ThemeRegistry.selection(state);
     $('motion-preview').hidden = $('motion-options').hidden = !format.issue || !variant.motion;
     const flow=!!format.issue && variant.cover==='flow';
     $('flow-options').hidden=!flow;
+    if (flow) $('flow-pages').value=state.flowPages;
     syncMotion(flow);
     syncIssuePanel();
     if (!ThemeRegistry.isIssue(state.theme)) return;
@@ -1050,7 +1068,7 @@
     const publication = ThemeRegistry.publication(state);
     const player=series.id==='playback';
     $('issue-options').classList.toggle('playback-options',player);
-    $('issue-colors').hidden=player && variant.player!=='pocket';
+    $('issue-colors').hidden=player && variant.player!=='pocket' && state.flowPages!=='pocket';
     $('issue-name').placeholder = series.name;
     $('issue-cover-type').hidden = !format.issue || Boolean(family.label);
     $('issue-cover-type').querySelector('strong').textContent = variant.label;
@@ -1187,7 +1205,7 @@
     if (![...select.options].some(option => option.value === value)) select.add(new Option(value + ' 项',value));
     select.value = value;
     if (format.issue && state.theme==='playback') {
-      $('layout-summary').textContent='资料库封面与曲目列表 · 共 '+format.pages+' 页';
+      $('layout-summary').textContent='资料库封面与'+$('flow-pages').selectedOptions[0].textContent+' · 共 '+format.pages+' 页';
       return;
     }
     if (format.issue) {

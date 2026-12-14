@@ -1,9 +1,18 @@
 """Annual issue page ownership, inline reviews, artwork and project round trips."""
+from colorsys import rgb_to_hls
 from io import BytesIO
 from zipfile import ZipFile
 from PIL import Image
 from playwright.sync_api import sync_playwright
 from browser_config import browsers
+
+def swatches(page):
+    colors = page.locator('#issue-swatches button').evaluate_all("""buttons => buttons.map(b =>
+      [b.dataset.palette, b.style.getPropertyValue('--sw-bg').trim()])""")
+    hues = [rgb_to_hls(*bytes.fromhex(bg[1:]))[0] for _, bg in colors]
+    assert hues == sorted(hues)
+    return dict(colors)
+
 
 raw = BytesIO()
 Image.new('RGB', (64, 64), '#b72022').save(raw, 'PNG')
@@ -21,7 +30,17 @@ with sync_playwright() as pw:
         page.click('#welcome-demo')
         page.wait_for_selector('.poster-item')
         page.click('#tab-theme')
-        page.click('[data-theme=annual]')
+        for theme in ('annual','studio','playback','annual'):
+            card = page.locator(f'#issue-themes > [data-theme="{theme}"]')
+            card.evaluate("el=>el.scrollIntoView({block:'center'})")
+            card.click()
+            assert page.locator('#issue-themes > [aria-expanded=true]').count()==1
+            assert card.evaluate("""el=>{
+              const panel=el.nextElementSibling, rect=el.getBoundingClientRect();
+              return panel.id==='issue-options' && !panel.hidden &&
+                rect.top>=document.querySelector('.panel__tabs').getBoundingClientRect().bottom-1 &&
+                panel.getBoundingClientRect().top>=rect.bottom && panel.getBoundingClientRect().top<innerHeight;
+            }"""), theme
         assert page.locator('.issue-front .issue-panel').count() == 1
         choice = page.locator('[data-theme=annual]')
         panel = page.locator('#issue-options')
@@ -29,12 +48,15 @@ with sync_playwright() as pw:
         assert '01' not in choice.inner_text()
         assert page.locator('#issue-variants button').all_text_contents() == ['01','02']
         assert page.inner_text('#issue-cover-type strong') == '声波拼贴'
+        wave = swatches(page)
         year = page.input_value('#issue-year')
         assert page.inner_text('.issue-number') == year
         page.click('[data-issue-theme="02"]')
         assert page.inner_text('#issue-cover-type strong') == '错位字带'
         assert page.locator('.tape-headline').get_attribute('aria-label') == 'BEST SONGS ' + year
         assert page.get_attribute('[data-palette=signal]','aria-pressed')=='true'
+        tape = swatches(page)
+        assert tape.keys()==wave.keys() and tape['pop']=='#f4dc47' and wave['pop']!=tape['pop']
         page.click('[data-palette=moss]')
         page.click('#page-next')
         choice.click()
@@ -49,6 +71,7 @@ with sync_playwright() as pw:
         choice.click()
         assert panel.is_visible() and page.locator('.issue-front.issue-tape').count() == 1
         page.click('[data-issue-theme="01"]')
+        assert swatches(page)==wave
         assert page.get_attribute('[data-palette=pop]','aria-pressed')=='true'
         assert page.evaluate("""() => {
           return [{issueEdition:'orbit'},{issueStyle:'orbit'},{issueStyle:'wave'}].every(old=>{
@@ -82,16 +105,29 @@ with sync_playwright() as pw:
               const head = box(document.querySelector('.poster-head'));
               const footer = box(document.querySelector('.poster-footer'));
               if (art.top < head.bottom - 1 || art.bottom > footer.top + 1) return false;
-              for (const image of document.querySelectorAll('.poster-cover img')) {
+              const images = [...document.querySelectorAll('.issue-window .poster-cover img')];
+              const cells = images.map(box);
+              if (!cells.some(r=>r.top<art.top && r.bottom>art.top) ||
+                  !cells.some(r=>r.top<art.bottom && r.bottom>art.bottom)) return false;
+              if (cells.some(r=>r.bottom<=art.top || r.top>=art.bottom)) return false;
+              const paper = box(document.querySelector('.issue-panel rect'));
+              const neighbors = cells.filter(r=>r.bottom>paper.top && r.top<paper.bottom);
+              const gap = paper.left - Math.max(...neighbors.map(r=>r.right));
+              if (!neighbors.length || Math.abs(gap - .155*cells[0].width) > .5) return false;
+              for (const image of images) {
                 const {width,height} = box(image);
                 if (width < 10 || Math.abs(width - height) > .1 || getComputedStyle(image).objectFit !== 'contain') return false;
               }
-              return [...document.querySelectorAll('.issue-panel text')].every(el => {
+              const lines = [...document.querySelectorAll('.issue-panel text')];
+              const widths = lines.map(el=>box(el).width);
+              if (Math.min(...widths) > .9*Math.max(...widths)) return false;
+              return lines.every(el => {
                 const r = box(el), m = el.getScreenCTM();
                 const b = el.getBBox();
                 const left = m.a*b.x+m.e;
                 return !el.hasAttribute('textLength') && Math.abs(m.a-m.d)<.0001 &&
-                  r.width>0 && left>=panel.left-2 && left+b.width*m.a <= panel.right+2;
+                  m.a===lines[0].getScreenCTM().a && r.width>0 &&
+                  left>=panel.left-2 && left+b.width*m.a <= panel.right+2;
               });
             }'''), ratio
         page.click('[data-palette=pulse]')
@@ -242,5 +278,9 @@ with sync_playwright() as pw:
         assert page.locator('.poster-item').count() == 1
         page.click('[data-issue-theme="01"]')
         assert page.inner_text('.issue-number') == '2025'
+        assert page.locator('.issue-window .poster-item:not([aria-hidden])').count()==1
+        assert page.locator('.issue-window .poster-item[aria-hidden=true]').count()>0
+        page.click('#page-next')
+        assert page.locator('.poster-item').count()==1
         assert not errors, errors
         print('PASS',engine,'annual issue, search, reviews, logo, project, ZIP and album chart')

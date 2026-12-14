@@ -1,28 +1,40 @@
-.issue-stage { position:relative; flex:1; min-height:0; container-type:size; display:grid; place-items:center; }
+.issue-stage { position:relative; flex:1; min-height:0; container-type:size; }
+.issue-window { position:absolute; inset:0; overflow:hidden; display:grid; grid-template:100% / 100%; place-items:center; }
 .issue-stage .poster-grid {
-  --gutter:.8cqw;
-  --pitch:min(calc((100cqw + var(--gutter)) / var(--columns)), calc((100cqh + var(--gutter)) / var(--rows)));
+  --gutter:.76cqw;
+  --pitch:min(calc((100cqw + var(--gutter)) / var(--columns)), calc(100cqh / (var(--rows) - .95)));
   width:calc(var(--pitch) * var(--columns) - var(--gutter));
   height:calc(var(--pitch) * var(--rows) - var(--gutter));
   gap:var(--gutter); position:relative;
 }
-.ratio--wide .issue-stage .poster-grid { --gutter:.55cqw; }
+/* Leave the last column open above and below the type for the instruments. */
+.issue-stage .poster-grid::before,.issue-stage .issue-dial { content:""; grid-column:-2 / -1; }
+.issue-stage .poster-grid::before { grid-row:1 / 3; }
+.issue-stage .issue-dial {
+  grid-row:-3 / -1; place-self:center; width:100%; aspect-ratio:1; position:relative;
+  margin-bottom:calc(var(--pitch) * .48); color:var(--issue-line);
+}
+.issue-disc {
+  position:absolute; inset:20%; border-radius:50%;
+  background:radial-gradient(circle,var(--issue-ink) 0 4%,var(--issue-bg) 4.5% 24%,transparent 25%),
+    repeating-radial-gradient(circle,transparent 0 7%,var(--issue-panel) 7.5% 8%,transparent 8.5% 10%),
+    conic-gradient(from 18deg,var(--issue-line) 42deg,#242326 43deg 180deg,var(--issue-line) 181deg 222deg,#242326 223deg);
+}
 .issue-front .poster-cover-slot>.poster-cover { width:100%; height:100%; inset:0; }
 .issue-front .poster-cover img { object-fit:contain; }
 .issue-panel {
-  grid-area:2 / 1 / -2 / -2; position:relative; background:var(--issue-panel);
-  padding:1.35cqw; color:var(--custom-accent,var(--issue-face)); min-width:0; min-height:0;
+  grid-area:3 / 3 / -3 / -1; position:relative;
+  padding:.42cqw; color:var(--custom-accent,var(--issue-face)); min-width:0; min-height:0;
+  /* Match the portrait gap as a fraction of one sleeve, including the grid gutter. */
+  padding-left:calc((var(--pitch) - var(--gutter)) * .155 - var(--gutter));
 }
-.issue-front.ratio--wide .issue-panel { grid-area:1 / 1 / -1 / 5; padding:.95cqw; }
+.ratio--square .issue-stage .poster-grid::before,.ratio--wide .issue-stage .poster-grid::before { grid-row:1 / 2; }
+.ratio--square .issue-panel { grid-row:2 / -3; }
+.ratio--wide .issue-stage .poster-grid { --gutter:.55cqw; --pitch:calc(100cqh / 3.34); }
+.ratio--wide .issue-stage .issue-dial { grid-row:-2 / -1; width:66%; margin-bottom:calc(var(--pitch) * .32); }
+.ratio--wide .issue-panel { grid-row:2 / -2; }
 .issue-panel svg { display:block; width:100%; height:100%; }
 .issue-panel text { fill:currentColor; }
-.issue-filler { min-height:0; display:grid; place-items:center; background:var(--issue-panel); }
-.issue-filler:nth-child(odd) { background:var(--issue-line); }
-.issue-filler .issue-disc {
-  width:80%; aspect-ratio:1; border-radius:50%;
-  background:radial-gradient(circle, #181719 0 4%,var(--issue-bg) 4% 22%,transparent 23%),
-    repeating-radial-gradient(circle,#181719 0 5%,#565459 5.4% 6%);
-}
 .issue-art { position:absolute; inset:0 -5cqw; overflow:hidden; pointer-events:none; color:var(--issue-line); }
 .issue-wave {
   position:absolute; width:46cqw; height:42%; left:-6cqw; bottom:0;
@@ -34,20 +46,14 @@
   background:repeating-linear-gradient(transparent 0 .95cqw,currentColor .95cqw 2.1cqw);
   clip-path:polygon(0 0,100% 0,100% 100%,84% 100%,84% 87%,91% 87%,91% 72%,70% 72%,70% 58%,61% 58%,61% 47%,48% 47%,48% 35%,33% 35%,33% 21%,0 21%);
 }
-.issue-dial {
-  position:absolute; width:32cqw; aspect-ratio:1; right:-12cqw; bottom:7%;
-  border:.14cqw solid currentColor; border-radius:50%;
-  background:radial-gradient(circle,var(--issue-line) 40%,transparent 40.5% 54%,currentColor 54.5% 55%,transparent 55.5%);
+.issue-dial::before,.issue-dial::after {
+  content:""; position:absolute; inset:4%; border:.12cqw solid; border-radius:50%;
 }
 .issue-dial::before {
-  content:""; position:absolute; inset:6%; border-radius:50%;
   background:repeating-conic-gradient(currentColor 0 1deg, transparent 1deg 5deg);
-  mask:radial-gradient(transparent 64%,#000 65%);
+  mask:radial-gradient(transparent 62%,#000 63%);
 }
-.issue-dial::after {
-  content:""; position:absolute; inset:26%; border-radius:50%; border:.16cqw solid var(--issue-panel);
-  background:radial-gradient(circle,var(--issue-panel) .13cqw,transparent .16cqw) center/1.5cqw 1.5cqw;
-}
+.issue-dial::after { inset:14%; }
 .issue-axis {
   position:absolute; left:0; right:0; top:46%; height:1cqw; opacity:.6;
   background:linear-gradient(var(--issue-ink),var(--issue-ink)) center / 100% .08cqw no-repeat,

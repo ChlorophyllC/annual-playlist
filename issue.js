@@ -5,10 +5,17 @@ function issueYear(state) {
   return String(Number.isInteger(value) ? value : new Date().getFullYear());
 }
 
+function issuePaletteKey(state) {
+  // A Pocket sheet and a Pocket cover share the same hardware finish.
+  if (state.theme==='playback' && state.flowPages==='pocket') return 'playback.flow.03';
+  return ThemeRegistry.selection(state).key;
+}
+
 function issuePalette(state) {
-  const {series,variant,key} = ThemeRegistry.selection(state);
-  const id = state.issueColors?.[key];
-  return series.palettes.find(p => p.id === id) || series.palettes.find(p => p.id === variant.palette);
+  const {series,variant} = ThemeRegistry.selection(state);
+  const palettes = variant.palettes || series.palettes;
+  const id = state.issueColors?.[issuePaletteKey(state)];
+  return palettes.find(p => p.id === id) || palettes.find(p => p.id === variant.palette);
 }
 
 function issueTitleTemplate(state, total) {

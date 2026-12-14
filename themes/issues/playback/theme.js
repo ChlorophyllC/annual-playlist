@@ -14,10 +14,12 @@
       const {ratio}=state;
       const {columns,rows}=PlaybackFlow.layout(ratio,total);
       const pages=[{issue:'front',label:'资料库',start:0,count:total,columns,rows,continuous:true}];
-      const size={portrait:10,square:8,wide:6}[ratio];
+      const pocket=state.flowPages==='pocket';
+      const perSheet=pocket ? 4 : {portrait:10,square:8,wide:6}[ratio];
+      const size=pocket && ratio==='wide' ? perSheet*2 : perSheet;
       for(let start=0;start<total;start+=size){
         const count=Math.min(total-start,size);
-        pages.push({issue:'sheet',label:'第 '+(start+1)+'–'+(start+count)+' 名',start,count,columns:1,rows:size,continuous:true});
+        pages.push({issue:'sheet',label:'第 '+(start+1)+'–'+(start+count)+' 名',start,count,columns:1,rows:perSheet,continuous:true});
       }
       return pages;
     },

@@ -354,6 +354,16 @@ def players(p):
               const names=snapshots.slice(1).flatMap(({poster})=>[...poster.querySelectorAll('.poster-song')].map(el=>el.textContent));
               return names.length===64 && names.every((name,i)=>name==='Track '+(i+1));
             }""")
+            if ratio=='square' and variant=='02':
+                # Transforming the desktop splits WebKit's inset shadow at mid-width.
+                p.click('#motion-preview')
+                p.wait_for_selector('#motion-dialog[open] canvas')
+                assert p.evaluate("""()=>{
+                  const c=document.querySelector('#motion-dialog canvas');
+                  const red=x=>c.getContext('2d').getImageData(x*c.width,.05*c.height,1,1).data[0];
+                  return red(.5)>190 && Math.abs(red(.498)-red(.502))<12;
+                }""")
+                p.click('#motion-dialog .dialog__close')
             if ratio!='portrait': continue
             p.click('#motion-preview')
             p.wait_for_selector('#motion-dialog[open] canvas')
@@ -383,6 +393,24 @@ def players(p):
               return c.getContext('2d').getImageData(x+w*.5,y+h*.39,1,1).data[0]===20;
             }""")
             p.click('#motion-dialog .dialog__close')
+        assert p.input_value('#flow-pages')=='list'
+        for skin in ('desktop','pocket','list'):
+            p.select_option('#flow-pages',skin)
+            assert p.input_value('#issue-jump')=='1'
+            assert p.evaluate("""skin=>{
+              const {snapshots}=captureChartPages(true,false);
+              const names=snapshots.slice(1).flatMap(({poster})=>[...poster.querySelectorAll('.poster-song')].map(el=>el.textContent));
+              const sheet=document.querySelector('#poster-mount .issue-sheet');
+              return snapshots[0].poster.dataset.player==='pocket' &&
+                !!sheet.querySelector('.pb-shot.'+(skin==='list'?'pb-catalog':skin)) &&
+                names.length===64 && names.every((name,i)=>name==='Track '+(i+1)) &&
+                [...sheet.querySelectorAll('.poster-cover')].every(el=>{
+                  const r=el.getBoundingClientRect(), box=el.closest('.pb-catalog').getBoundingClientRect();
+                  return r.width>0 && Math.abs(r.width-r.height)<1 && r.top>=box.top && r.bottom<=box.bottom;
+                });
+            }""",skin), (ratio,skin)
+        p.select_option('#issue-jump','0')
+    p.select_option('#flow-pages','desktop')
     p.select_option('#flow-order','reverse')
     p.click('#tab-export')
     with p.expect_download() as backup:
@@ -391,6 +419,7 @@ def players(p):
     p.click('[data-theme=studio]')
     p.set_input_files('#project-import',{'name':'a.annual.zip','mimeType':'application/zip','buffer':backup.value.path().read_bytes()})
     p.wait_for_selector('#poster-mount [data-player=pocket]')
+    assert p.input_value('#flow-pages')=='desktop'
     assert p.get_attribute('[data-palette=green]','aria-pressed')=='true'
     p.goto('http://127.0.0.1:8000/dist/#playback')
     p.reload()
