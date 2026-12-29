@@ -134,6 +134,38 @@
     ctx.drawImage(image, 0, 0);
   }
 
+  // WebKit can skip a CSS image inside foreignObject. Paint the theme paper
+  // first, then the decoded wallpaper, leaving borders and ornaments on top.
+  async function paintWallpaper(ctx, root, poster, img) {
+    const paper = poster.cloneNode(false);
+    paper.classList.add('paper-only');
+    poster.replaceWith(paper);
+    await paintLayer(ctx, root);
+    paper.replaceWith(poster);
+    poster.style.background = 'transparent';
+    const {width, height} = ctx.canvas;
+    ctx.save();
+    ctx.globalAlpha = Number(img.style.opacity);
+    if (img.dataset.mode === 'tile') {
+      // WebKit can taint the output if a pattern uses a data URL directly.
+      // Keep the tile bounded by the source, even for very tall images.
+      const tile = document.createElement('canvas');
+      tile.width = img.naturalWidth;
+      tile.height = img.naturalHeight;
+      tile.getContext('2d').drawImage(img, 0, 0);
+      const scale = width * Number(img.dataset.tileWidth) / 100 / tile.width;
+      ctx.scale(scale, scale);
+      ctx.fillStyle = ctx.createPattern(tile, 'repeat');
+      ctx.fillRect(0, 0, width / scale, height / scale);
+      tile.width = tile.height = 0;
+    } else if (img.dataset.mode === 'fill') {
+      ctx.drawImage(img, 0, 0, width, height);
+    } else {
+      paintCover(ctx, {img, width, height, x:width/2, y:height/2, fit:'cover'});
+    }
+    ctx.restore();
+  }
+
   // Use the native renderer with exactly the stylesheet and container used by
   // the preview. Scale the HTML before rasterizing it. WebKit can clip the
   // foreignObject or paint it at 1x if only the outer SVG viewBox is scaled.
@@ -158,6 +190,8 @@
       }
     }
     await Promise.all([...poster.querySelectorAll('img')].map(img => img.decode()));
+    const wallpaper = poster.querySelector('.poster-wallpaper');
+    wallpaper?.remove();
     const {width, height} = posterSize(ratio);
     const canvas = document.createElement('canvas');
     canvas.width = width * longEdge / 1600;
@@ -186,6 +220,7 @@
     try {
       const ctx = canvas.getContext('2d');
       if (!ctx) throw new Error('设备无法创建超清画布，请降低分辨率重试');
+      if (wallpaper) await paintWallpaper(ctx, root, poster, wallpaper);
       for (const node of overlays) node.style.visibility = 'hidden';
       // Studio moves individual parts over a clean print. Keep placeholders
       // (including skipped artwork) and ratings attached to their own sleeve.

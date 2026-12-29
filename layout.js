@@ -2,10 +2,27 @@ function issueThemeFor(state) {
   return ThemeRegistry.selection(state).variant;
 }
 
+// Each season has its own paper. Uploaded images stay with the playlist
+// in IndexedDB, following the original basicBackground naming convention.
+const wallpaperThemes = PLAYLIST_THEMES
+  .filter(theme => !theme.families && theme.id !== 'local')
+  .flatMap(theme => theme.id === 'seasonal' ? PLAYLIST_SEASONS : theme.id);
+
 // Old projects stored two switches ("labels" and "art"). Keep the non-text
 // layout when toggling text-only export, including across a project round trip.
 function normalizePosterLayout(state) {
   ThemeRegistry.normalize(state);
+  state.wallpapers = Object.fromEntries(wallpaperThemes.map(id => {
+    const saved = state.wallpapers?.[id];
+    const opacity = saved?.opacity ?? (id === 'basic' ? state.basicOpacity : null);
+    const size = saved?.tileWidth;
+    return [id, {
+      mode: ['cover','fill','tile'].includes(saved?.mode) ? saved.mode : 'cover',
+      tileWidth: Number.isInteger(size) && size >= 10 && size <= 100 && size % 5 === 0 ? size : 25,
+      opacity: Number.isFinite(opacity) && opacity >= 0 && opacity <= 100 ? opacity : 65
+    }];
+  }));
+  delete state.basicOpacity;
   if (!['desktop','pocket'].includes(state.flowPages)) state.flowPages='list';
   delete state.issuePalette;
   delete state.issueStyle;

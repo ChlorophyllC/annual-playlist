@@ -995,10 +995,12 @@ label.is-busy { pointer-events: none; opacity: .6; }
 .theme-choice--chroma .theme-swatch__cell:nth-child(4) { background:#319673; }
 .theme-choice--chroma .theme-swatch__cell:nth-child(5) { background:#255393; }
 .theme-choice--chroma .theme-swatch__cell:nth-child(6) { background:#854593; }
-#basic-options,#chroma-options,#motion-options { display:grid; gap:8px; min-width:0; }
+#basic-options,#wallpaper-options,#wallpaper-tile,#chroma-options,#motion-options { display:grid; gap:8px; min-width:0; }
 #basic-options input { width:100%; min-width:0; }
 #basic-options label { display:flex; align-items:center; justify-content:space-between; }
 #basic-options input[type=color] { width:50px; height:30px; padding:2px; }
+#basic-options input[type=range] { height:20px; padding:0; accent-color:var(--accent); cursor:pointer; }
+#basic-options output { font-variant-numeric:tabular-nums; color:var(--ink-2); }
 #chroma-strip { height:14px; border-radius:4px; }
 #workspace-name,#playlist-name,#poster-title,.stage__source { font-family:var(--font-ui); }
 

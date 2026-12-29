@@ -55,9 +55,11 @@ const ChartProject = (() => {
     d.themeOptions=d.themeOptions&&typeof d.themeOptions==='object'?d.themeOptions:{};d.customElements=Array.isArray(d.customElements)?d.customElements.filter(item=>item&&['image','text'].includes(item.kind)&&typeof item.x==='number'&&typeof item.y==='number').slice(0,30):[];
     d.coverMode=['square','fill'].includes(d.coverMode)?d.coverMode:'square';d.art=d.art==='text'?'text':'covers';normalizePosterLayout(d);d.editorialBg=/^#[0-9a-f]{6}$/i.test(d.editorialBg)?d.editorialBg:'#ddf23b';d.editorialAccent=/^#[0-9a-f]{6}$/i.test(d.editorialAccent)?d.editorialAccent:'#da2578';d.textEdits=d.textEdits&&typeof d.textEdits==='object'?d.textEdits:{};d.orders=d.orders&&typeof d.orders==='object'?d.orders:{};for(const order of Object.values(d.orders))if(!Array.isArray(order))throw new Error('排序记录无效');
     if (d.issueLogo && !/^data:image\/(png|jpeg|webp);base64,[a-z0-9+/=]+$/i.test(d.issueLogo)) throw new Error('刊标图片格式无效');
-    if (clean.playlist.basicBackground && !/^data:image\/(png|jpeg|webp);base64,[a-z0-9+/=]+$/i.test(clean.playlist.basicBackground)) throw new Error('背景图片格式无效');
+    for (const id of wallpaperThemes) {
+      const image = clean.playlist[id+'Background'];
+      if (image && (typeof image !== 'string' || !/^data:image\/(png|jpeg|webp);base64,[a-z0-9+/=]+$/i.test(image))) throw new Error('背景图片格式无效');
+    }
     if (!/^#[0-9a-f]{6}$/i.test(d.basicColor)) delete d.basicColor;
-    if (!(Number.isFinite(d.basicOpacity) && d.basicOpacity>=0 && d.basicOpacity<=100)) delete d.basicOpacity;
     if (!['hue','light','original'].includes(d.chromaSort)) delete d.chromaSort;
     d.issueFixed = d.issueFixed === true;
     d.issueName = typeof d.issueName === 'string' ? d.issueName.slice(0,28) : '';
@@ -79,7 +81,7 @@ const ChartProject = (() => {
       for(const cover of Object.values(payload.playlist.coverOverrides||{}))saveImage(cover,'data','source');
       saveImage(payload.design,'issueLogo');
       for (const pub of Object.values(payload.design.publications || {})) saveImage(pub,'issueLogo');
-      saveImage(payload.playlist,'basicBackground');
+      for (const id of wallpaperThemes) saveImage(payload.playlist,id+'Background');
       payload.assetCount=assetCount;
       files.unshift(['project.json',JSON.stringify(payload)]);
       download(zipStore(files),payload.playlist.playlist.name);
@@ -185,7 +187,10 @@ const ChartProject = (() => {
     };
     for(const item of payload.playlist?.items||[])if(item.album)item.album.cover=restoreImage(item.album.cover);
     for(const cover of Object.values(payload.playlist?.coverOverrides||{}))cover.data=restoreImage(cover.data);
-    if (payload.playlist?.basicBackground) payload.playlist.basicBackground=restoreImage(payload.playlist.basicBackground);
+    for (const id of wallpaperThemes) {
+      const field = id+'Background';
+      if (payload.playlist[field]) payload.playlist[field]=restoreImage(payload.playlist[field]);
+    }
     if (payload.design?.issueLogo) payload.design.issueLogo=restoreImage(payload.design.issueLogo);
     for (const pub of Object.values(payload.design?.publications || {})) {
       if (pub?.issueLogo) pub.issueLogo=restoreImage(pub.issueLogo);

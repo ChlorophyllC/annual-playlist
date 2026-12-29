@@ -251,16 +251,25 @@
   function colorMode() {
     return sorting ? 'original' : state.chromaSort || 'hue';
   }
+  function syncWallpaper() {
+    const id = activeTheme();
+    $('basic-options').hidden = !wallpaperThemes.includes(id);
+    if ($('basic-options').hidden) return;
+    $('basic-color').parentElement.hidden = id !== 'basic';
+    $('basic-color').value = state.basicColor || '#f7f7f5';
+    $('wallpaper-options').hidden = !data[id+'Background'];
+    const {mode, tileWidth, opacity} = state.wallpapers[id];
+    $('wallpaper-mode').value = mode;
+    $('wallpaper-tile').hidden = mode !== 'tile';
+    $('wallpaper-size').value = tileWidth;
+    $('wallpaper-size-value').value = $('wallpaper-size').value + '%';
+    $('basic-opacity').value = opacity;
+    $('opacity-value').value = $('basic-opacity').value + '%';
+  }
   function syncRegular(items) {
-    const basic = state.theme === 'basic', chroma = state.theme === 'chroma';
-    $('basic-options').hidden = !basic;
+    const chroma = state.theme === 'chroma';
+    syncWallpaper();
     $('chroma-options').hidden = !chroma;
-    if (basic) {
-      $('basic-color').value = state.basicColor || '#f7f7f5';
-      $('basic-opacity').value = state.basicOpacity ?? 65;
-      $('opacity-value').value = $('basic-opacity').value + '%';
-      $('basic-clear').hidden = $('basic-opacity').disabled = !data.basicBackground;
-    }
     if (!chroma) { CoverColors.cancel(); return items; }
     $('chroma-sort').value = colorMode();
     $('chroma-sort').disabled = sorting;
@@ -282,28 +291,38 @@
     }
     return ordered;
   }
-  for (const [id,key] of [['basic-color','basicColor'],['basic-opacity','basicOpacity'],['chroma-sort','chromaSort']]) {
+  for (const [id,key] of [['basic-color','basicColor'],['chroma-sort','chromaSort']]) {
     $(id).addEventListener('input', e=>{
-      state[key] = id==='basic-opacity' ? e.target.valueAsNumber : e.target.value;
+      state[key] = e.target.value;
       if (id==='chroma-sort') page=0;
       save(); render({skipList:id!=='chroma-sort'});
     });
   }
+  for (const [id,field] of [['wallpaper-mode','mode'],['wallpaper-size','tileWidth'],['basic-opacity','opacity']]) {
+    $(id).addEventListener('input', ({target}) => {
+      const settings = state.wallpapers[activeTheme()];
+      settings[field] = target.type === 'range' ? target.valueAsNumber : target.value;
+      save();
+      syncWallpaper();
+      const layer = $('poster-mount').querySelector('.poster-wallpaper');
+      if (layer) styleWallpaper(layer, settings);
+    });
+  }
   $('chroma-retry').addEventListener('click', () => { CoverColors.retry(); render(); });
   $('basic-upload').addEventListener('change', async e=>{
-    const input=e.target, file=input.files[0], target=data;
-    if (!file || !target) return;
+    const input=e.target, file=input.files[0], target=data, theme=activeTheme();
+    if (!file || !target || !wallpaperThemes.includes(theme)) return;
     input.disabled=true;
     try {
       const image = await ChartAssets.normalize(file,true,2400);
       if (target!==data) return;
-      target.basicBackground=image;
+      target[theme+'Background']=image;
       await window.updateImportedData(target);
     } catch(error) { showStatus(error.message,true); }
     finally { input.value=''; input.disabled=false; }
   });
   $('basic-clear').addEventListener('click',async ()=>{
-    delete data.basicBackground;
+    delete data[activeTheme()+'Background'];
     try { await window.updateImportedData(data); } catch(error) { showStatus(error.message,true); }
   });
   function render(options = {}) {
@@ -356,7 +375,7 @@
   }
   function makePage(number, exporting, format) {
     return buildPoster({
-      state, items: currentItems, page: number, format, wallpaper:data.basicBackground,
+      state, items: currentItems, page: number, format, wallpaper:data[activeTheme()+'Background'],
       playback:state.theme==='playback' ? flowPlayback() : null,
       pages: format.pages, review: key => edits()[key + ":review"],
       headline: edits()[headlineKey()], editHeadline: !exporting && !sorting ? openHeadline : null,
@@ -1295,7 +1314,7 @@
     design.localTheme = (design.localTheme != null || design.theme === 'local') ? LocalTheme.validate(design.localTheme) : null;
     $('local-message').textContent = '';
     normalizePosterLayout(design);
-    state = {...state, textEdits:{}, themeOptions:{}, galleryLayout:{}, issueLogo:null, issueYear:null, issueName:'', issueFixed:false, issueRanges:{}, issueColors:{}, flowPlayback:{}, issueTheme:'01', basicColor:null, basicOpacity:65, chromaSort:'hue', ...design};
+    state = {...state, textEdits:{}, themeOptions:{}, galleryLayout:{}, issueLogo:null, issueYear:null, issueName:'', issueFixed:false, issueRanges:{}, issueColors:{}, flowPlayback:{}, issueTheme:'01', basicColor:null, chromaSort:'hue', ...design};
     syncGallery();
     if (!['framed', 'simple'].includes(state.galleryVariant)) state.galleryVariant = 'framed';
     for (const [id, property] of [['chart-type','chartType'],['poster-title','title'],['poster-signature','signature'],['poster-ratio','ratio'],['poster-cover-mode','coverMode'],['export-art','art'],['editorial-palette','editorialPalette'],['editorial-bg','editorialBg'],['editorial-accent','editorialAccent']]) {

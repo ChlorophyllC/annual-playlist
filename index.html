@@ -15,8 +15,8 @@
       document.documentElement.dataset.theme = saved === 'auto' ? (hour >= 6 && hour < 18 ? 'light' : 'dark') : saved;
     })();
   </script>
-  <link rel="stylesheet" href="app.css?v=1.6.0" />
-  <link rel="stylesheet" id="poster-style" href="poster.css?v=themes-01" />
+  <link rel="stylesheet" href="app.css?v=1.7.0" />
+  <link rel="stylesheet" id="poster-style" href="poster.css?v=1.7.0" />
   <link rel="stylesheet" data-poster-style href="themes/issues/kitschfork/style.css?v=1.6.0">
   <link rel="stylesheet" data-poster-style href="themes/issues/studio/style.css?v=motion-02">
   <link rel="stylesheet" data-poster-style href="themes/issues/studio/orbit.css?v=orbit-01">
@@ -198,14 +198,6 @@
           </div>
           <h3 class="group-label">常规主题</h3>
           <div id="theme-options" class="theme-options"></div>
-          <div id="basic-options" hidden>
-            <label for="basic-color">背景颜色 <input id="basic-color" type="color" value="#f7f7f5"></label>
-            <label for="basic-upload">背景图片 · 居中铺满</label>
-            <input id="basic-upload" type="file" accept="image/png,image/jpeg,image/webp">
-            <label for="basic-opacity">图片浓度 <output id="opacity-value"></output></label>
-            <input type="range" id="basic-opacity" min="0" max="100" value="65">
-            <button id="basic-clear" type="button" class="ghost">移除背景图片</button>
-          </div>
           <div id="chroma-options" hidden>
             <label for="chroma-sort">色彩顺序</label>
             <select id="chroma-sort">
@@ -233,6 +225,26 @@
             <select id="editorial-palette"><option value="acid">黄绿 / 桃红</option><option value="coral">珊瑚红 / 天蓝</option><option value="violet">紫罗兰 / 柠檬黄</option><option value="mint">薄荷绿 / 莓红</option><option value="linen">亚麻 / 砖红</option><option value="mist">雾蓝 / 墨蓝</option><option value="sage">鼠尾草 / 森林绿</option><option value="custom">自定义</option></select>
             <div class="color-pickers"><label>底色<input id="editorial-bg" type="color" value="#ddf23b"></label><label>强调色<input id="editorial-accent" type="color" value="#da2578"></label></div>
             <button id="pick-color" class="ghost" type="button" hidden>从屏幕取强调色</button>
+          </div>
+          <div id="basic-options" hidden>
+            <label for="basic-color">背景颜色 <input id="basic-color" type="color" value="#f7f7f5"></label>
+            <label for="basic-upload">背景图片</label>
+            <input id="basic-upload" type="file" accept="image/png,image/jpeg,image/webp">
+            <div id="wallpaper-options" hidden>
+              <label for="wallpaper-mode">铺图方式</label>
+              <select id="wallpaper-mode">
+                <option value="cover">裁切 · 等比居中铺满</option>
+                <option value="fill">填充 · 拉伸至画布大小</option>
+                <option value="tile">拼贴 · 等比重复平铺</option>
+              </select>
+              <div id="wallpaper-tile" hidden>
+                <label for="wallpaper-size">单张宽度 <output id="wallpaper-size-value"></output></label>
+                <input type="range" id="wallpaper-size" min="10" max="100" step="5" value="25">
+              </div>
+              <label for="basic-opacity">图片浓度 <output id="opacity-value"></output></label>
+              <input type="range" id="basic-opacity" min="0" max="100" value="65">
+              <button id="basic-clear" type="button" class="ghost">移除背景图片</button>
+            </div>
           </div>
           <h3 class="group-label">本地主题</h3>
           <div id="local-choice"></div>
@@ -528,18 +540,18 @@
   <script src="themes.js?v=themes-01"></script>
   <script src="albums.js"></script>
   <script src="sorting.js"></script>
-  <script src="layout.js?v=1.6.0"></script>
+  <script src="layout.js?v=1.7.0"></script>
   <script src="issue.js?v=1.6.0"></script>
   <script src="chroma.js?v=themes-01"></script>
-  <script src="poster.js?v=1.5.0"></script>
+  <script src="poster.js?v=1.7.0"></script>
   <script src="view.js?v=themes-01"></script>
-  <script src="design.js?v=1.6.0"></script>
+  <script src="design.js?v=1.7.0"></script>
   <script src="app.js?v=1.4.0"></script>
   <script src="themes/issues/studio/motion.js?v=1.5.0"></script>
   <script src="motion.js?v=1.6.0"></script>
-  <script src="export.js?v=1.6.0"></script>
+  <script src="export.js?v=1.7.0"></script>
   <script src="text-export.js?v=1.4.0"></script>
-  <script src="project.js?v=1.5.0"></script>
+  <script src="project.js?v=1.7.0"></script>
   <script src="manual.js"></script>
 </body>
 </html>
