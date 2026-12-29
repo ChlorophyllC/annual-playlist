@@ -4,6 +4,16 @@ function posterSize(ratio) {
   return {width: ratio === 'square' ? 1600 : 1200, height: 1600};
 }
 
+function styleWallpaper(layer, {mode, tileWidth, opacity}) {
+  layer.dataset.mode = mode;
+  layer.dataset.tileWidth = tileWidth;
+  layer.style.opacity = opacity / 100;
+  layer.style.backgroundSize = mode === 'tile' ? tileWidth + '% auto'
+    : mode === 'fill' ? '100% 100%' : 'cover';
+  layer.style.backgroundRepeat = mode === 'tile' ? 'repeat' : 'no-repeat';
+  layer.style.backgroundPosition = mode === 'tile' ? 'left top' : 'center';
+}
+
 // One layout for the interactive poster and detached export pages.
 function buildPoster({
   state, items, page, format, pages, albumMode, selectedTheme, exporting, wallpaper,
@@ -186,11 +196,15 @@ function buildPoster({
     poster.style.setProperty('--paper',paper);
     const [r,g,b] = paper.slice(1).match(/../g).map(n=>parseInt(n,16));
     if (!custom.ink && r*.299+g*.587+b*.114<140) poster.style.setProperty('--ink','#ffffff');
-    if (wallpaper) {
-      const image = artImage('basic-wallpaper', wallpaper);
-      image.style.opacity = (state.basicOpacity ?? 65)/100;
-      poster.prepend(image);
-    }
+  }
+  if (wallpaper && wallpaperThemes.includes(theme.id)) {
+    const classes = 'poster-wallpaper ' + theme.id + '-wallpaper';
+    const layer = exporting ? artImage(classes, wallpaper) : text('div', classes, '');
+    layer.setAttribute('aria-hidden', 'true');
+    if (!exporting) layer.style.backgroundImage = `url("${wallpaper}")`;
+    styleWallpaper(layer, state.wallpapers[theme.id]);
+    poster.classList.add('has-wallpaper');
+    poster.prepend(layer);
   }
   if (theme.id === 'chroma') CoverColors.decorate(poster,footer,pageItems,text);
   if (format.issue && config.compose) {

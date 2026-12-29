@@ -888,7 +888,9 @@
 :is(.poster--basic,.poster--chroma) .poster-footer { justify-content:end; border:0; padding:0; margin-top:1.3cqw; }
 :is(.poster--basic,.poster--chroma) .poster-caption { height:auto; }
 :is(.poster--basic,.poster--chroma).ratio--wide .poster-title { font-size:3.1cqw; }
-.poster--basic .basic-wallpaper { position:absolute; inset:0; width:100%; height:100%; object-fit:cover; pointer-events:none; }
+.poster.has-wallpaper { isolation:isolate; }
+.poster.paper-only::before, .poster.paper-only::after { content:none; }
+.poster-wallpaper { position:absolute; inset:0; z-index:-1; pointer-events:none; }
 .poster--basic :is(.poster-head,.poster-grid,.poster-footer) { position:relative; }
 .poster--chroma { --ink:#17161a; }
 .poster--chroma .poster-footer { justify-content:space-between; align-items:center; }
