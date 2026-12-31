@@ -124,9 +124,9 @@ $('#undo-delete').addEventListener('click', () => {
   undoBar.hidden = true;
 });
 
-// Undo/redo covers chart content: text, order, ratings, covers and the list.
-$('#history-undo').addEventListener('click', () => window.chartHistory.undo());
-$('#history-redo').addEventListener('click', () => window.chartHistory.redo());
+const activeHistory = () => Creation.active ? Creation : window.chartHistory;
+$('#history-undo').addEventListener('click', () => activeHistory().undo());
+$('#history-redo').addEventListener('click', () => activeHistory().redo());
 window.addEventListener('keydown', event => {
   if (!(event.metaKey || event.ctrlKey) || event.altKey) return;
   const key = event.key.toLowerCase();
@@ -134,7 +134,7 @@ window.addEventListener('keydown', event => {
   const target = event.target;
   if (target instanceof HTMLElement && (target.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName))) return;
   event.preventDefault();
-  if (key === 'y' || event.shiftKey) window.chartHistory.redo(); else window.chartHistory.undo();
+  if (key === 'y' || event.shiftKey) activeHistory().redo(); else activeHistory().undo();
 });
 window.addEventListener('beforeunload', event => {
   if ($('#workspace-save')?.textContent === '正在保存…') { event.preventDefault(); event.returnValue = ''; }
@@ -185,6 +185,9 @@ window.updateWorkspaceStatus = (name, chartType, count, sample) => {
 window.updateImportedData = async (data, replace = false) => {
   // Keep the draft usable even when device storage is full; report the failure.
   window.dispatchEvent(new CustomEvent(replace ? 'playlist-loaded' : 'playlist-updated', {detail: data}));
+  return window.saveDraft(data);
+};
+window.saveDraft = async data => {
   try { setSaveState('正在保存…'); await ChartAssets.store(data); setSaveState('已保存'); }
   catch (_) { setSaveState('保存失败', true); showStatus('设备空间不足或浏览器禁止保存，请下载工程文件备份。', true); throw new Error('自动保存失败，请下载工程文件'); }
 };

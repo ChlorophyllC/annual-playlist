@@ -63,8 +63,8 @@
 
   // Measure the export page itself, including its selected scale. A shadow
   // root keeps editor styles, zoom and screen size out of these coordinates.
-  function measureCovers(root, images, scale, motion) {
-    if (!images.length && !motion) return {placements:[]};
+  function measureCovers(root, images, scale, motion, groups) {
+    if (!images.length && !motion && !groups) return {placements:[]};
     const host = document.createElement('div');
     host.style.cssText = 'position:fixed;inset:0;opacity:0;overflow:hidden;pointer-events:none';
     host.inert = true;
@@ -87,6 +87,20 @@
         for (const [node, key, px] of borders) node.style[key] = px + 'px';
       }
       const origin = root.getBoundingClientRect();
+      if (groups) {
+        for (const group of groups) {
+          if (group.id==='covers') continue;
+          group.entries=group.nodes.map((node,i)=>{
+            const rect=node.getBoundingClientRect();
+            const x=Math.max(0,Math.round(rect.left-origin.left));
+            const y=Math.max(0,Math.round(rect.top-origin.top));
+            const w=Math.min(root.offsetWidth*scale,Math.round(rect.right-origin.left))-x;
+            const h=Math.min(root.offsetHeight*scale,Math.round(rect.bottom-origin.top))-y;
+            const label=node.textContent.trim() || node.getAttribute('aria-label') || group.label;
+            return {node,x,y,w,h,name:String(i+1).padStart(2,'0')+' '+label.slice(0,72)};
+          });
+        }
+      }
       const scene = motion && IssueMotion.measure(root, origin, paintCover);
       // Direct canvas drawing bypasses CSS overflow on the wave cover.
       const frame = root.querySelector('.issue-window')?.getBoundingClientRect();
@@ -188,7 +202,9 @@
   // Use the native renderer with exactly the stylesheet and container used by
   // the preview. Scale the HTML before rasterizing it. WebKit can clip the
   // foreignObject or paint it at 1x if only the outer SVG viewBox is scaled.
-  async function rasterize(poster, ratio, longEdge, format, artwork, playback) {
+  async function rasterize(page, ratio, longEdge, format, artwork, playback, detailed) {
+    const {poster,layers,hidden}=page;
+    const groups=detailed ? page.parts : null;
     const images = [...poster.querySelectorAll('img[data-cover]')];
     const materials = [...poster.querySelectorAll('img:not([data-cover])')];
     for (const img of materials) {
@@ -208,7 +224,6 @@
       try { await img.decode(); }
       catch {
         if (img.matches('.poster-wallpaper')) throw new Error('背景图片无法读取，请移除或重新上传背景图片');
-        if (img.hasAttribute('data-custom-id')) throw new Error('装饰图片「' + img.alt + '」无法读取，请移除或重新上传');
         if (img.matches('.issue-brand img')) throw new Error('刊标图片无法读取，请恢复默认刊标或重新上传');
         throw new Error('主题素材无法读取，请刷新页面后重试');
       }
@@ -229,10 +244,18 @@
     // Decoding the outer SVG does not guarantee that WebKit has painted
     // nested cover images. Use the decoded originals directly on the canvas.
     const motion = format==='video' || format==='preview';
-    const {placements,scene,crop} = measureCovers(root, images, longEdge / 1600, motion);
-    for (const img of images) img.remove();
+    const {placements,scene,crop} = measureCovers(root, images, longEdge / 1600, motion, groups);
+    for (const img of images) {
+      if (detailed) {
+        // Keep the ordinary composite untouched. Only the PSD background
+        // drops the music note beneath a successfully loaded jacket.
+        const placeholder=img.parentElement.querySelector('.cover-placeholder');
+        if (placeholder) placeholder.dataset.loadedJacket='';
+      }
+      img.remove();
+    }
     const overlays = placements.length || motion ? [...poster.querySelectorAll(
-      '.poster-cover > :is(.poster-rank,.poster-rating,.theme-art-ornament),.custom-poster-element,.tape-frame,.tape-count,.tape-headline'
+      '.poster-cover > :is(.poster-rank,.poster-rating,.theme-art-ornament),.tape-frame,.tape-count,.tape-headline'
     )] : [];
     const layer = () => {
       const surface=document.createElement('canvas');
@@ -240,11 +263,15 @@
       surface.height=canvas.height;
       return surface;
     };
-    let overlay;
+    let overlay, background;
     try {
       const ctx = canvas.getContext('2d');
       if (!ctx) throw new Error('设备无法创建超清画布，请降低分辨率重试');
       if (wallpaper) await paintWallpaper(ctx, root, poster, wallpaper);
+      if (detailed) {
+        background=layer();
+        if (wallpaper) background.getContext('2d')?.drawImage(canvas,0,0);
+      }
       for (const node of overlays) node.style.visibility = 'hidden';
       // Studio moves individual parts over a clean print. Keep placeholders
       // (including skipped artwork) and ratings attached to their own sleeve.
@@ -273,7 +300,7 @@
         sleeves.rect(0,crop.top,canvas.width,crop.height);
         sleeves.clip();
       }
-      for (const placement of placements) paintCover(sleeves, placement);
+      for (const placement of placements) if (!placement.img.hasAttribute('data-print-hidden')) paintCover(sleeves, placement);
       if (crop) sleeves.restore();
       if (overlays.length) {
         // Keep the same layout for the transparent foreground, including
@@ -300,12 +327,75 @@
           await paintLayer(motion ? overlay.getContext('2d') : ctx, root);
         }
       }
+      let psd;
+      if (format==='psd') {
+        const writer=await import('./psd.js?v=1.8.0');
+        if (detailed) {
+          try {
+            const excluded=new Set([...page.plan.lifted,...hidden.filter(id=>id.startsWith('@'))]);
+            const kept=node=>!excluded.has(node.dataset.printKey);
+            for (const group of groups) if (group.entries) group.entries=group.entries.filter(e=>kept(e.node));
+            psd=await writer.splitPoster({canvas,root,poster,groups,hidden,placements:placements.filter(p=>kept(p.img)),
+              crop,overlays:overlays.filter(kept),background,layer,paintLayer,paintCover});
+          } catch (error) {
+            // A failed extra pass must not discard an already valid still.
+            console.warn('无法拆分主题图层',error);
+          } finally {
+            background.width=background.height=0;
+          }
+          page.flattened=!psd;
+        }
+        psd ||= writer.createPSD(canvas);
+      }
+      if (page.plan?.lifted.length) {
+        // Reuse the measured poster and its original grid. Only the selected
+        // runs are raised above custom artwork, with no duplicate ink below.
+        poster.style.visibility='hidden';
+        for (const node of overlays) node.style.visibility='hidden';
+        const raised=layer(), brush=raised.getContext('2d',{willReadFrequently:false});
+        try {
+          for (const {native,item} of page.plan.above) {
+            if (item) { await Creation.composite(ctx,[item],psd);continue; }
+            const visible=native.filter(i=>!hidden.includes(i.id)&&!hidden.includes(i.group));
+            if (!visible.length) continue;
+            brush.clearRect(0,0,raised.width,raised.height);
+            for (const entry of visible) {
+              if (entry.group!=='covers') continue;
+              const placement=placements.find(p=>p.img.dataset.printKey===entry.id);
+              if (!placement) continue;
+              brush.save();
+              if (crop) {
+                brush.beginPath();brush.rect(0,crop.top,canvas.width,crop.height);brush.clip();
+              }
+              paintCover(brush,placement);
+              brush.restore();
+            }
+            const nodes=visible.flatMap(i=>i.nodes).filter(node=>poster.contains(node) &&
+              !(node.matches('.cover-placeholder') && placements.some(p=>p.img.dataset.printKey===node.dataset.printKey)));
+            if (nodes.length) {
+              for (const node of nodes) {
+                node.removeAttribute('data-print-hidden');node.style.visibility='visible';
+              }
+              await paintLayer(brush,root);
+              for (const node of nodes) node.style.visibility='hidden';
+            }
+            if (psd) psd.add(raised,visible[0].label+' · '+visible.length);
+            ctx.drawImage(raised,0,0);
+          }
+        } finally {raised.width=raised.height=0;}
+      } else if (layers.length) {
+        if (psd && detailed) psd.begin();
+        if (motion && !overlay) overlay=layer();
+        await Creation.composite(motion ? overlay.getContext('2d') : ctx, layers, psd);
+        if (psd && detailed) psd.end('创作图层');
+      }
+      if (psd) return psd.finish();
       if (format==='preview') return await IssueMotion.preview(canvas,placements,scene,overlay);
       if (motion) return await IssueMotion.record(canvas,placements,scene,overlay);
       const mime = format === 'jpeg' ? 'image/jpeg' : 'image/png';
       return await new Promise((resolve, reject) => canvas.toBlob(blob => blob ? resolve(blob) : reject(new Error('图片编码失败')), mime, .94));
     } finally {
-      for (const surface of [canvas,overlay,scene?.sheet,scene?.typeLayer,scene?.frame?.canvas,...(scene?.cache?.values() || [])]) {
+      for (const surface of [canvas,overlay,background,scene?.sheet,scene?.typeLayer,scene?.frame?.canvas,...(scene?.cache?.values() || [])]) {
         if (surface) surface.width=surface.height=0;
       }
     }
@@ -332,7 +422,7 @@
       const central = new Uint8Array(46 + name.length), c = new DataView(central.buffer);
       c.setUint32(0, 0x02014b50, true); c.setUint16(4, 20, true); c.setUint16(6, 20, true); c.setUint16(8, 0x800, true); c.setUint16(14, 33, true);
       c.setUint32(16, crc, true); c.setUint32(20, data.length, true); c.setUint32(24, data.length, true); c.setUint16(28, name.length, true); c.setUint32(42, offset, true); central.set(name, 46);
-      parts.push(header, data); directory.push(central); offset += header.length + data.length; directorySize += central.length;
+      parts.push(header, file.blob); directory.push(central); offset += header.length + data.length; directorySize += central.length;
     }
     const end = new Uint8Array(22), e = new DataView(end.buffer);
     e.setUint32(0, 0x06054b50, true); e.setUint16(8, files.length, true); e.setUint16(10, files.length, true); e.setUint32(12, directorySize, true); e.setUint32(16, offset, true);
@@ -351,6 +441,7 @@
     try {
       const motion = previewOnly || trigger === IssueMotion.button;
       const format = previewOnly ? 'preview' : motion ? 'video' : document.getElementById('export-format').value;
+      const detailed=format==='psd' && document.getElementById('psd-detail').checked;
       const longEdge = motion ? 1600 : Number(document.getElementById('export-quality').value);
       const all = !motion && document.getElementById('export-scope').value === 'all';
       await document.fonts.ready;
@@ -361,6 +452,7 @@
       let skipped = 0;
       const safeTitle = (title || '年度歌单').replace(/[<>:"/\\|?*\x00-\x1f]/g, '_').slice(0, 70);
       const files = [];
+      let zipBytes = 0;
       const artwork = new Map();
       for (const [index, page] of snapshots.entries()) {
         // Limit mobile memory to one page of decoded artwork, even for ZIP.
@@ -376,15 +468,29 @@
         if (!motion) {
           for (const img of page.poster.querySelectorAll('.pb-split .poster-item:not(.chosen) img')) img.remove();
         }
+        if (!motion) {
+          page.parts=PosterParts.collect(page.poster);
+          page.plan=PosterParts.stack(page.parts,page.layers,page.order);
+          page.layers=page.plan.all.filter(item=>item.kind!=='native');
+          PosterParts.apply(page.parts,[...page.hidden,...page.plan.lifted]);
+          if (!detailed) {
+            for (const img of page.poster.querySelectorAll('img[data-cover]')) {
+              if (page.hidden.includes('covers') || page.hidden.includes(img.dataset.printKey)) img.remove();
+            }
+          }
+        }
         const prepared = await prepareCovers(page, coverEdge, trigger);
         if (!prepared) return;
         skipped += prepared.skipped;
         const progress = `第 ${index + 1} / ${snapshots.length} 页`;
         setBusy(trigger, progress + '…');
-        const blob = await rasterize(page.poster, ratio, longEdge, format, artwork, playback);
+        const blob = await rasterize(page, ratio, longEdge, format, artwork, playback, detailed);
         if (previewOnly) return;
-        page.poster = null;
-        files.push({name: motion ? `${safeTitle}-封面.${IssueMotion.extension}` : `${safeTitle}-${String(page.page).padStart(2, '0')}.${format === 'jpeg' ? 'jpg' : 'png'}`, blob});
+        page.poster = page.plan = page.parts = null;
+        // Reserve space for UTF-8 filenames and directory entries in ZIP32.
+        zipBytes += blob.size + 1024;
+        if (all && zipBytes >= 2**32) throw new Error('压缩包超过 4 GB，请降低分辨率或逐页导出');
+        files.push({name: motion ? `${safeTitle}-封面.${IssueMotion.extension}` : `${safeTitle}-${String(page.page).padStart(2, '0')}.${format === 'jpeg' ? 'jpg' : format}`, blob});
       }
       const blob = all ? await zip(files) : files[0].blob;
       if (downloadURL) URL.revokeObjectURL(downloadURL);
@@ -398,8 +504,12 @@
       }
       const link = document.createElement('a'); link.href = downloadURL;
       link.download = all ? `${safeTitle}.zip` : files[0].name; link.textContent = '再次下载'; downloads.append(link); link.click();
-      const result = motion ? '已生成 '+seconds+' 秒封面短视频。' : `已生成 ${files.length} 张图片，长边 ${longEdge} px。`;
-      if (skipped) showStatus(`${result} ${skipped} 张封面未取得，已保留空位。`);
+      const result = motion ? '已生成 '+seconds+' 秒封面短视频。'
+        : `已生成 ${files.length} ${format==='psd'?'个 PSD 文件':'张图片'}，长边 ${longEdge} px。`;
+      const flat=snapshots.filter(page=>page.flattened).map(page=>page.page);
+      const warning=(skipped ? ` ${skipped} 张封面未取得，已保留空位。` : '') +
+        (flat.length ? ` 第 ${flat.join('、')} 页未能安全拆分，已保留合并的主题底图。` : '');
+      if (warning) showStatus(result+warning);
       else showExportSuccess(result);
     } catch (error) {
       const suggestion = !previewOnly && trigger !== IssueMotion.button && document.getElementById('export-quality').value === '4800' ? '。可切换到 3200 px 或分批导出。' : '';
@@ -407,8 +517,20 @@
     } finally {
       clearBusy(trigger);
       running = false;
+      syncFormat();
     }
   }
+  const formatPicker = document.getElementById('export-format');
+  function syncFormat() {
+    const psd = formatPicker.value === 'psd';
+    document.getElementById('psd-help').hidden = !psd;
+    if (running) return;
+    const label = psd ? '导出 PSD' : '导出图片';
+    button.textContent = label + ' ↓';
+    document.getElementById('export-primary').textContent = label;
+  }
+  formatPicker.addEventListener('change', syncFormat);
+  syncFormat();
   IssueMotion.previewButton.addEventListener('click', () => runExport(IssueMotion.previewButton));
   IssueMotion.button.addEventListener('click', () => runExport(IssueMotion.button));
   window.runExport = runExport;

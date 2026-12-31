@@ -16,6 +16,7 @@
   try { if (state.localTheme != null || state.theme === 'local') state.localTheme = LocalTheme.validate(state.localTheme); }
   catch { state.localTheme = null; if (state.theme === 'local') state.theme = 'basic'; }
   normalizePosterLayout(state);
+  delete state.customElements;
   let sorting = false, selected = new Set(), currentItems = [], openKey = null;
   if (!state.orders) state.orders = {};
   if (!state.ratings || typeof state.ratings !== 'object') state.ratings = {};
@@ -61,6 +62,7 @@
     };
   }
   function syncHistory() {
+    if (Creation.active) return;
     window.dispatchEvent(new Event('history-changed'));
     const undo = $('history-undo'), redo = $('history-redo');
     if (undo) { undo.disabled = historyBusy || !past.length; undo.title = past.length ? `撤销：${past[past.length - 1].label}（Ctrl/Cmd + Z）` : '撤销（Ctrl/Cmd + Z）'; }
@@ -121,6 +123,7 @@
     return historyChain;
   }
   window.chartHistory = {
+    sync: syncHistory,
     undo: () => stepHistory(past, future, '已撤销'),
     redo: () => stepHistory(future, past, '已重做'),
     record,
@@ -362,6 +365,7 @@
     const poster = makePage(page, false, format);
     $('poster-mount').replaceChildren(poster);
     window.posterView?.layout(state.ratio);
+    Creation.mount(data, page+1, pages, printKey(page));
     const unit = albumMode ? '张' : '首';
     $('page-info').textContent = !items.length ? '暂无可展示的作品'
       : format.issue ? `第 ${page+1} / ${pages} 页 · ${format.label}`
@@ -373,6 +377,9 @@
     PlaybackRoom.ready();
     $('preview-source').textContent = `${imported ? '你的歌单' : '示例歌单'} / ${data.playlist.name}`;
   }
+  function printKey(number) {
+    return [state.chartType,activeTheme(),number+1].join('/');
+  }
   function makePage(number, exporting, format) {
     return buildPoster({
       state, items: currentItems, page: number, format, wallpaper:data[activeTheme()+'Background'],
@@ -380,7 +387,7 @@
       pages: format.pages, review: key => edits()[key + ":review"],
       headline: edits()[headlineKey()], editHeadline: !exporting && !sorting ? openHeadline : null,
       albumMode: state.chartType === 'albums', selectedTheme: activeTheme(),
-      exporting, defaultTitle, titleSize, editable, ratingNode, installCustomElement, imported
+      exporting, defaultTitle, titleSize, editable, ratingNode, imported
     });
   }
   function updateSelection(value) {
@@ -770,22 +777,11 @@
     if (button?.dataset.theme === 'seasonal') $('season-options').hidden = false;
   });
   function activeTheme() { return state.theme === 'seasonal' ? (state.season || seasons[0]) : state.theme; }
-  function addElement(element) { state.customElements ||= []; state.customElements.push({id: crypto.randomUUID?.() || `${Date.now()}-${Math.random()}`, x: 8, y: 28, width: 24, rotation: 0, layer: 'top', z: 20, scope: $('custom-scope').value, page: page + 1, ...element}); save(); render(); }
-  $('custom-text-add').addEventListener('click', () => { const value = $('custom-text').value.trim(); if (!value) return; addElement({kind: 'text', name: value.slice(0, 20), text: value, width: 28, color: $('custom-ink').value}); $('custom-text').value = ''; });
-  $('custom-text').addEventListener('keydown', event => { if (event.key === 'Enter') { event.preventDefault(); $('custom-text-add').click(); } });
-  $('custom-font').addEventListener('input', () => { const id = activeTheme(); state.themeOptions ||= {}; state.themeOptions[id] ||= {}; state.themeOptions[id].font = $('custom-font').value; save(); render(); });
-  ['custom-ink', 'custom-accent'].forEach(id => $(id).addEventListener('input', () => { const key = id === 'custom-ink' ? 'ink' : 'accent', themeId = activeTheme(); state.themeOptions ||= {}; state.themeOptions[themeId] ||= {}; state.themeOptions[themeId][key] = $(id).value; save(); render(); }));
-  $('custom-image').addEventListener('change', async () => { const file = $('custom-image').files?.[0]; if (!file) return; try { const data = await ChartAssets.normalize(file); addElement({kind:'image', name:file.name, data}); } catch (error) { showStatus(error.message, true); } finally { $('custom-image').value = ''; } });
-  function renderCustomControls() { const id = activeTheme(), options = state.themeOptions?.[id] || {}; $('season-options').hidden = state.theme !== 'seasonal'; seasonControl(); $('gallery-options').hidden = state.theme !== 'gallery'; galleryControl(); $('custom-font').value = options.font || ''; $('custom-ink').value = options.ink || (ThemeRegistry.isIssue(id) ? '#171518' : '#302d26'); $('custom-accent').value = options.accent || (ThemeRegistry.isIssue(id) ? issuePalette(state).accent : '#b34f36'); const list = $('custom-elements'); list.replaceChildren(...(state.customElements || []).map((item, index) => { const row = text('div','custom-element-row',''); const label = text('span','custom-element-name',`${item.kind === 'image' ? '图片' : '文字'} · ${item.name || '未命名'}`); const controls = text('div', 'custom-element-actions', '');
-      const size = document.createElement('input'); size.type='range'; size.min='5'; size.max='70'; size.step='1'; size.value=String(item.width || 24); size.title='大小'; size.setAttribute('aria-label','调整大小'); size.addEventListener('input',()=>{item.width=Number(size.value); const node=document.querySelector(`[data-custom-id="${CSS.escape(item.id)}"]`); if(node) node.style.width=`${item.width}%`;}); size.addEventListener('change',save);
-      const rotate = document.createElement('input'); rotate.type='range'; rotate.min='-180'; rotate.max='180'; rotate.step='1'; rotate.value=String(item.rotation || 0); rotate.title='旋转'; rotate.setAttribute('aria-label','调整旋转角度'); rotate.addEventListener('input',()=>{item.rotation=Number(rotate.value); const node=document.querySelector(`[data-custom-id="${CSS.escape(item.id)}"]`); if(node) node.style.transform=`rotate(${item.rotation}deg)`;}); rotate.addEventListener('change',save);
-      const layer = document.createElement('select'); layer.title='图层'; layer.setAttribute('aria-label','图层位置'); layer.innerHTML='<option value="top">最上层</option><option value="bottom">最底层</option>'; layer.value=item.layer || ((item.z || 5) <= 1 ? 'bottom' : 'top'); layer.addEventListener('change',()=>{item.layer=layer.value; item.z=layer.value==='top'?20:0; save(); render();});
-      controls.append(size, rotate, layer);
-      if (item.kind === 'text') { const color=document.createElement('input'); color.type='color'; color.value=item.color || '#302d26'; color.title='文字颜色'; color.setAttribute('aria-label','文字颜色'); color.addEventListener('input',()=>{item.color=color.value; const node=document.querySelector(`[data-custom-id="${CSS.escape(item.id)}"]`); if(node) node.style.color=item.color; save();}); controls.append(color); }
-      const remove = text('button','','删除'); remove.type='button'; remove.addEventListener('click',()=>{state.customElements.splice(index,1);save();render();}); controls.append(remove); row.append(label, controls); return row; })); }
-  function installCustomElement(node, element, poster) {
-    node.addEventListener('pointerdown', event => { if (event.button !== 0) return; event.preventDefault(); state.customElements.forEach(item => { item.selected = item.id === element.id; }); const start = {x: event.clientX, y: event.clientY, left: element.x ?? 72, top: element.y ?? 8}; node.setPointerCapture(event.pointerId); const move = e => { const rect = poster.getBoundingClientRect(); element.x = Math.max(0, Math.min(100 - (element.width || 18), start.left + (e.clientX - start.x) / rect.width * 100)); element.y = Math.max(0, Math.min(100 - 8, start.top + (e.clientY - start.y) / rect.height * 100)); node.style.left = `${element.x}%`; node.style.top = `${element.y}%`; }; const end = () => { node.releasePointerCapture?.(event.pointerId); node.removeEventListener('pointermove', move); node.removeEventListener('pointerup', end); save(); render(); }; node.addEventListener('pointermove', move); node.addEventListener('pointerup', end); });
-    node.addEventListener('dblclick', () => { const value = element.kind === 'text' ? window.prompt('修改装饰文字', element.text || '') : null; if (value != null) { element.text = value; element.name = value.slice(0,20); save(); render(); } });
+  function renderCustomControls() {
+    $('season-options').hidden = state.theme !== 'seasonal';
+    seasonControl();
+    $('gallery-options').hidden = state.theme !== 'gallery';
+    galleryControl();
   }
   [['chart-type', 'chartType'], ['poster-title', 'title'], ['poster-signature', 'signature'], ['poster-ratio', 'ratio'], ['poster-cover-mode', 'coverMode'], ['export-art', 'art'], ['editorial-palette', 'editorialPalette'], ['editorial-bg', 'editorialBg'], ['editorial-accent', 'editorialAccent']].forEach(([id, property]) => {
     const control = $(id), checkbox = control.type === 'checkbox';
@@ -1271,7 +1267,7 @@
       playback:frontOnly && ThemeRegistry.selection(state).variant.cover==='flow' ? flowPlayback() : null,
       snapshots: numbers.map(i => {
         const format = layout(i, plan);
-        return {page:i + 1, poster:makePage(i, true, format), layout:format};
+        return {page:i + 1, poster:makePage(i, true, format), layout:format, layers:Creation.snapshot(i+1), order:frontOnly ? [] : Creation.orderFor(printKey(i)), hidden:frontOnly ? [] : Creation.hiddenParts(printKey(i))};
       })
     };
   };
@@ -1289,6 +1285,7 @@
   });
   window.addEventListener('playlist-loaded', event => {
     data = event.detail;
+    Creation.reset();
     filterText = filterInput.value = '';
     openKey = null;
     if (data.preferredType) state.chartType = $('chart-type').value = data.preferredType;
@@ -1307,10 +1304,16 @@
   window.addEventListener('playlist-cleared', () => { imported = false; data = sample; page = 0; selected.clear(); render(); });
   fetch('sample-playlist.json').then(response => { if (!response.ok) throw new Error('sample'); return response.json(); }).then(value => { sample = value; if (!imported) { data = sample; render(); window.showSamplePosters(value.items); } }).catch(() => { if (!imported) $('preview-source').textContent = '请导入歌单以开始预览'; });
   window.hasUserChart = () => imported;
+  Creation.connect(() => {
+    imported = true;
+    return window.saveDraft(data);
+  });
   window.getProjectState = () => { document.activeElement?.blur(); return {playlist: structuredClone(data), design: structuredClone(state)}; };
   window.loadProjectState = async project => {
     issueCollapsed = false;
     const design = {...project.design};
+    project.playlist.customElements = Creation.normalize(project.playlist.customElements ?? design.customElements);
+    delete design.customElements;
     design.localTheme = (design.localTheme != null || design.theme === 'local') ? LocalTheme.validate(design.localTheme) : null;
     $('local-message').textContent = '';
     normalizePosterLayout(design);
