@@ -52,7 +52,9 @@ const ChartProject = (() => {
     for(const [index,item] of clean.playlist.items.entries()) { if(!item||typeof item!=='object'||!['string','number'].includes(typeof item.id))throw new Error('作品记录不完整');item.position??=index;if(item.album?.cover&&!/^(https?:\/\/|data:image\/(png|jpeg|webp);base64,|assets\/)/i.test(item.album.cover))throw new Error('不支持的封面格式'); }
     const d=clean.design||{};if(![...PLAYLIST_THEMES.map(theme=>theme.id),...PLAYLIST_SEASONS].includes(d.theme)||!['songs','albums'].includes(d.chartType)||!['portrait','square','wide'].includes(d.ratio))throw new Error('工程主题或比例无效');
     if(d.theme !== 'seasonal' && ['spring','summer','autumn','winter'].includes(d.theme)){d.season=d.theme;d.theme='seasonal';}
-    d.themeOptions=d.themeOptions&&typeof d.themeOptions==='object'?d.themeOptions:{};d.customElements=Array.isArray(d.customElements)?d.customElements.filter(item=>item&&['image','text'].includes(item.kind)&&typeof item.x==='number'&&typeof item.y==='number').slice(0,30):[];
+    d.themeOptions=d.themeOptions&&typeof d.themeOptions==='object'?d.themeOptions:{};
+    clean.playlist.customElements = Creation.normalize(clean.playlist.customElements ?? d.customElements);
+    delete d.customElements;
     d.coverMode=['square','fill'].includes(d.coverMode)?d.coverMode:'square';d.art=d.art==='text'?'text':'covers';normalizePosterLayout(d);d.editorialBg=/^#[0-9a-f]{6}$/i.test(d.editorialBg)?d.editorialBg:'#ddf23b';d.editorialAccent=/^#[0-9a-f]{6}$/i.test(d.editorialAccent)?d.editorialAccent:'#da2578';d.textEdits=d.textEdits&&typeof d.textEdits==='object'?d.textEdits:{};d.orders=d.orders&&typeof d.orders==='object'?d.orders:{};for(const order of Object.values(d.orders))if(!Array.isArray(order))throw new Error('排序记录无效');
     if (d.issueLogo && !/^data:image\/(png|jpeg|webp);base64,[a-z0-9+/=]+$/i.test(d.issueLogo)) throw new Error('刊标图片格式无效');
     for (const id of wallpaperThemes) {
@@ -79,6 +81,17 @@ const ChartProject = (() => {
       };
       for(const item of payload.playlist.items)saveImage(item.album,'cover','sourceCover');
       for(const cover of Object.values(payload.playlist.coverOverrides||{}))saveImage(cover,'data','source');
+      // Duplicating a sticker should not duplicate its bytes in the archive.
+      const stickers=new Map();
+      for (const item of payload.playlist.customElements || []) {
+        if (item.kind !== 'image') continue;
+        for(const field of ['data','mask']) {
+          const value=item[field];
+          if (!value) continue;
+          if (stickers.has(value)) item[field]=stickers.get(value);
+          else { saveImage(item,field); stickers.set(value,item[field]); }
+        }
+      }
       saveImage(payload.design,'issueLogo');
       for (const pub of Object.values(payload.design.publications || {})) saveImage(pub,'issueLogo');
       for (const id of wallpaperThemes) saveImage(payload.playlist,id+'Background');
@@ -190,6 +203,12 @@ const ChartProject = (() => {
     for (const id of wallpaperThemes) {
       const field = id+'Background';
       if (payload.playlist[field]) payload.playlist[field]=restoreImage(payload.playlist[field]);
+    }
+    if (Array.isArray(payload.playlist.customElements)) {
+      for (const item of payload.playlist.customElements) if (item?.kind === 'image') {
+        item.data = restoreImage(item.data);
+        if (item.mask) item.mask=restoreImage(item.mask);
+      }
     }
     if (payload.design?.issueLogo) payload.design.issueLogo=restoreImage(payload.design.issueLogo);
     for (const pub of Object.values(payload.design?.publications || {})) {

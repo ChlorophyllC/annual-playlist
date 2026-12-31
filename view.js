@@ -117,7 +117,7 @@ window.posterView = (() => {
     canvas.classList.remove('panning');
   });
   new ResizeObserver(paint).observe(canvas);
-  return {layout, sortMode};
+  return {layout, sortMode,refresh:paint};
 })();
 
 // Real examples reuse the poster renderer, isolated from editing and search.

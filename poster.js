@@ -17,7 +17,7 @@ function styleWallpaper(layer, {mode, tileWidth, opacity}) {
 // One layout for the interactive poster and detached export pages.
 function buildPoster({
   state, items, page, format, pages, albumMode, selectedTheme, exporting, wallpaper,
-  defaultTitle, titleSize, editable, ratingNode, installCustomElement, imported, review, headline, editHeadline, playback
+  defaultTitle, titleSize, editable, ratingNode, imported, review, headline, editHeadline, playback
 }) {
   const $ = id => document.getElementById(id);
   const text = (tag, className, content) => {
@@ -132,6 +132,7 @@ function buildPoster({
       frame.append(image);
     }
     const itemKey = albumMode ? `album:${item.id}` : `item:${item.id}:${item.localId ?? item.position ?? rank}`;
+    frame.dataset.jacket=itemKey;
     const rankNode = numbered && editable('span', 'poster-rank', String(rank).padStart(2, '0'), `${itemKey}:rank`, '排名文案');
     if (artwork?.ornament) { const source = artwork.ornament(rank); if (source) frame.append(artImage('theme-art-ornament', source)); }
     (artwork?.layers || []).forEach(layer => ({card, slot, frame}[layer.parent] || frame).append(text('span', `theme-art-layer ${layer.className}`, '')));
@@ -220,16 +221,76 @@ function buildPoster({
   }
 
   poster.style.setProperty('--rating-unit', `${posterSize(state.ratio).width * 0.0135}px`);
-  (state.customElements || []).forEach(element => {
-    if (element.scope === 'page' && Number(element.page) !== page + 1) return;
-    const node = element.kind === 'text' ? text('div', 'custom-poster-element custom-poster-text', element.text || '') : new Image();
-    if (element.kind !== 'text' && !element.data) return;
-    if (!exporting && element.selected) node.classList.add('is-selected');
-    node.dataset.customId = element.id;
-    if (element.kind !== 'text') { node.src = element.data; node.alt = element.name || '自定义装饰'; node.draggable = false; }
-    node.style.left = `${element.x ?? 8}%`; node.style.top = `${element.y ?? 28}%`; node.style.width = `${element.width ?? 24}%`; node.style.height = element.height ? `${element.height}%` : (element.kind === 'text' ? 'auto' : 'auto'); node.style.minHeight = element.kind === 'text' ? '2.5cqw' : '4cqw'; node.style.zIndex = String(Math.max(10, element.z ?? 5)); node.style.transform = `rotate(${element.rotation || 0}deg)`;
-    if (element.kind === 'text') { node.style.color = element.color || 'var(--ink)'; node.style.fontFamily = element.font || ''; }
-    poster.append(node); if (!exporting) installCustomElement(node, element, poster);
-  });
   return poster;
 }
+
+// One set of boundaries for the web inspector and layered still exports.
+// Retain the layout boxes even when the user hides their contents.
+const PosterParts = (() => {
+  const groups = [
+    ['titles','主标题','.poster-title,.issue-panel > svg,.studio-headline > svg,.orbit-title > svg,.type-title > svg,.tape-headline,.pb-title'],
+    ['mast','刊头与副标题','.poster-kicker,.poster-subtitle > [data-field],.issue-mast [data-field],.issue-range,.issue-number'],
+    ['names','作品名与短评','.poster-song,.issue-review,.pb-song'],
+    ['artists','音乐人','.poster-artist,.directory-dash,.pb-artist'],
+    ['credits','页脚与署名','.poster-footer > [data-field]:not(.poster-title),.pb-total,.pb-folio,.pb-summary'],
+    ['numbers','序号与评分','.poster-rank,.poster-rating,.step-rank,.directory-rank'],
+    ['covers','作品封面','.poster-cover > img:not(.theme-art),.cover-placeholder']
+  ];
+  function collect(poster) {
+    const seen=new Map();
+    const parts=groups.map(([id,label,selector])=>{
+      const nodes=[...poster.querySelectorAll(selector)];
+      const entries=new Map();
+      for (const node of nodes) {
+        const frame=node.closest('.poster-cover');
+        const link=id==='covers' && frame;
+        let key=link?.dataset?.partKey;
+        if (!key) {
+          const source=link ? frame.dataset.jacket : node.dataset.field || node.classList[0];
+          const base='@'+id+'/'+(source || 'part');
+          const index=seen.get(base)||0;
+          seen.set(base,index+1);
+          key=base+'/'+index;
+          if (link) frame.dataset.partKey=key;
+        }
+        node.dataset.printKey=key;
+        if (!entries.has(key)) entries.set(key,{id:key,kind:'native',group:id,label,nodes:[],node});
+        const entry=entries.get(key);
+        entry.nodes.push(node);
+        if (node.tagName==='IMG') entry.node=node;
+      }
+      return {id,label,nodes,items:[...entries.values()]};
+    }).filter(g=>g.nodes.length);
+    return parts;
+  }
+  function apply(groups,hidden) {
+    const off=new Set(hidden);
+    for (const {id,nodes} of groups) {
+      for (const node of nodes) node.toggleAttribute('data-print-hidden',off.has(id)||off.has(node.dataset.printKey));
+    }
+  }
+  // Bottom to top. Runs already in template order can share a single paint
+  // pass, regardless of the number of records on the page.
+  function stack(groups,items,order=[]) {
+    const base=groups.flatMap(g=>g.items);
+    const priority=item=>item.group==='numbers'?2:item.group==='covers'?1:0;
+    base.sort((a,b)=>priority(a)-priority(b));
+    base.forEach((entry,index)=>entry.index=index);
+    const lookup=new Map([...base,...items].map(item=>[item.id,item]));
+    const saved=[];
+    for (const id of order) {
+      if (lookup.has(id)) {saved.push(lookup.get(id));lookup.delete(id);}
+    }
+    const all=[...base.filter(entry=>lookup.has(entry.id)),...saved,...items.filter(item=>lookup.has(item.id))];
+    const runs=[{native:[]}];
+    for (const item of all) {
+      if (item.kind!=='native') { runs.push({item});continue; }
+      const last=runs.at(-1).native;
+      if (!last || last.at(-1)?.index>item.index) runs.push({native:[item]});
+      else last.push(item);
+    }
+    const [, ...above]=runs;
+    return {all,above,lifted:above.flatMap(run=>run.native?.map(item=>item.id)||[])};
+  }
+  return {collect,apply,stack};
+})();

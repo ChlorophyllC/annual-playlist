@@ -71,9 +71,6 @@
 .poster-text-only.ratio--wide .poster-song{font-size:1.15cqw}
 .poster-text-only.ratio--wide .poster-artist{font-size:.9cqw}
 .poster-text-only.ratio--wide .poster-rank{font-size:1.2cqw}
-.poster .custom-poster-element{position:absolute;display:block;z-index:10;pointer-events:auto;object-fit:contain;max-width:70%;max-height:70%;min-width:8cqw;min-height:4cqw;opacity:1;visibility:visible;filter:drop-shadow(0 5px 8px #24201418);cursor:move;touch-action:none;transform-origin:center}
-.poster .custom-poster-element.is-selected{outline:2px dashed var(--accent);outline-offset:4px}
-.custom-poster-text{font-size:3cqw;font-weight:700;line-height:1.1;white-space:pre-wrap;overflow-wrap:anywhere;padding:.4cqw;min-width:8cqw;color:var(--ink);background:#ffffff22}
 .poster.font-serif .poster-title,.poster.font-serif .poster-song,.poster.font-serif .poster-artist,.poster.font-serif .poster-kicker,.poster.font-serif .poster-footer{font-family:Georgia,'Songti SC',serif}
 .poster.font-sans .poster-title,.poster.font-sans .poster-song,.poster.font-sans .poster-artist,.poster.font-sans .poster-kicker,.poster.font-sans .poster-footer{font-family:Arial,'Helvetica Neue',sans-serif}
 .poster.font-mono .poster-title,.poster.font-mono .poster-song,.poster.font-mono .poster-artist,.poster.font-mono .poster-kicker,.poster.font-mono .poster-footer{font-family:ui-monospace,SFMono-Regular,Menlo,monospace}
@@ -896,3 +893,6 @@
 .poster--chroma .poster-footer { justify-content:space-between; align-items:center; }
 .poster--chroma .color-key { display:flex; height:1.1cqw; width:32%; }
 .color-key i { flex:1; }
+
+/* Static poster groups retain their grid cells when switched off. */
+.poster [data-print-hidden],.poster [data-print-hidden] * {visibility:hidden!important}

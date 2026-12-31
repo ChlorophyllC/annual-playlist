@@ -15,8 +15,9 @@
       document.documentElement.dataset.theme = saved === 'auto' ? (hour >= 6 && hour < 18 ? 'light' : 'dark') : saved;
     })();
   </script>
-  <link rel="stylesheet" href="app.css?v=1.7.0" />
-  <link rel="stylesheet" id="poster-style" href="poster.css?v=1.7.0" />
+  <link rel="stylesheet" href="app.css?v=1.8.0" />
+  <link rel="stylesheet" href="creation.css?v=1.8.0">
+  <link rel="stylesheet" id="poster-style" href="poster.css?v=1.8.0" />
   <link rel="stylesheet" data-poster-style href="themes/issues/kitschfork/style.css?v=1.6.0">
   <link rel="stylesheet" data-poster-style href="themes/issues/studio/style.css?v=motion-02">
   <link rel="stylesheet" data-poster-style href="themes/issues/studio/orbit.css?v=orbit-01">
@@ -43,7 +44,8 @@
       <span class="app-bar__title">年度歌单</span>
     </div>
     <nav class="workspace-switch" aria-label="工作模式">
-      <button type="button" aria-current="page" disabled>编辑</button>
+      <button type="button" id="mode-edit" aria-current="page" disabled>编辑</button>
+      <button type="button" id="mode-create">创作</button>
       <button type="button" data-enter-playback>互动</button>
     </nav>
     <div class="app-bar__workspace">
@@ -75,6 +77,7 @@
         </button>
       </div>
       <button id="open-add" class="ghost" type="button">添加 / 导入</button>
+      <button type="button" class="primary" id="create-export">导出 ↗</button>
       <button id="export-primary" class="primary" type="button">导出图片</button>
     </div>
   </header>
@@ -106,6 +109,138 @@
         </div>
       </div>
     </div>
+
+    <nav class="creative-add" aria-label="创作工具">
+        <button id="move-tool" data-tool="move" data-key="v" title="移动 (V)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3l14 10-7 1-3 7Z"/></svg>移动</button>
+        <button id="add-image" type="button"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="15.5" cy="8.5" r="1.6"/><path d="m3 17 6-6 5 5 3-3 4 4"/></svg>图片</button>
+        <button id="custom-text-add" type="button"><svg viewBox="0 0 24 24"><path d="M4 8V4h16v4M12 4v16m-4 0h8"/></svg>文字</button>
+      <div class="tool-divider"></div>
+        <button id="add-paint" data-tool="brush" data-key="b" title="画笔 (B)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 16l-2-2L18 3a2 2 0 0 1 3 3L10 17ZM7 14c-6 0-2 5-5 7 4 0 9 0 8-5"/></svg>画笔</button>
+        <button id="erase" data-tool="erase" data-key="e" title="橡皮 (E)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 14 14 3l7 7-11 11H8l-5-5ZM8 9l7 7m-5 5h11"/></svg>橡皮</button>
+        <button id="shape" data-tool="shape" data-key="u" title="形状 (U)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4h13v12H3ZM16 9a6 6 0 1 1-7 7"/></svg>形状</button>
+        <button id="fill" data-tool="fill" data-key="g" title="填充 (G)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12 12 3l9 9-9 9ZM4 12h16M5 2l8 8M20 16q-4 5 0 5t0-5"/></svg>填充</button>
+        <button id="pick" data-tool="pick" data-key="i" title="吸管 (I)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 16 17 4a2.1 2.1 0 0 1 3 3L8 19l-5 2ZM11 6l7 7"/></svg>吸管</button>
+      <div class="tool-divider"></div>
+        <button id="edit-paint" data-tool="crop" data-key="c" title="裁切 (C)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 2v16h16M2 6h16v16"/></svg>裁切</button>
+        <button id="wand" data-tool="wand" data-key="w" title="魔棒 (W)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 19 15 7l3 3L6 22Zm9-9 3 3M6 3v6M3 6h6M19 2v4m-2-2h4m-1 10v5m-2-2.5h4"/></svg>魔棒</button>
+        <button id="pen" data-tool="pen" data-key="p" title="钢笔 (P)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m3 21 4-14 10-3 3 3-3 10ZM3 21l8-8m0-2a1.5 1.5 0 1 0 3 0 1.5 1.5 0 1 0-3 0ZM15 2l7 7"/></svg>钢笔</button>
+      <div id="mobile-panes">
+        <button id="mobile-paste" type="button"><svg viewBox="0 0 24 24"><path d="M8 5H4v16h16V5h-4M8 3h8v5H8zM12 11v6m-3-3h6"/></svg>粘贴</button>
+        <button id="show-layers" type="button"><svg viewBox="0 0 24 24"><path d="m12 3 10 5-10 5L2 8zM2 12l10 5 10-5M2 16l10 5 10-5"/></svg>图层</button>
+        <button id="show-properties" type="button"><svg viewBox="0 0 24 24"><path d="M3 7h5m5 0h8M3 17h9m5 0h4"/><circle cx="10.5" cy="7" r="2.5"/><circle cx="14.5" cy="17" r="2.5"/></svg>属性</button>
+      </div>
+    </nav>
+    <aside id="creation-tools" class="creative-pane" aria-label="图层管理">
+        <input id="custom-image" type="file" accept="image/png,image/jpeg,image/webp" multiple hidden>
+      <div id="layer-panel">
+        <div class="creative-heading">图层 <span id="layer-count"></span></div>
+        <div id="layer-quick" class="layer-actions">
+          <button id="new-drawing" title="在海报上新建透明绘图层">＋ 绘图层</button>
+          <button id="paste-art">粘贴</button><button id="multi-toggle">多选</button>
+        </div>
+        <div id="multi-tools" class="layer-actions"><button id="group-link" hidden>组合</button><button id="group-unlink" hidden>取消组合</button></div>
+        <div id="align-tools" class="layer-actions" hidden><button id="align-x">水平居中</button><button id="align-y">垂直居中</button><button id="spread-x">横排均分</button><button id="spread-y">竖排均分</button></div>
+        <input type="search" id="layer-search" placeholder="搜索本页图层" aria-label="搜索本页图层">
+        <div id="custom-elements"></div>
+        <details id="print-layers">
+          <summary>分组显隐 <small id="print-page"></small></summary>
+          <div id="print-groups"></div>
+          <p class="hint">模板图层的顺序和显隐只影响本页静态图片。</p>
+        </details>
+        <div class="base-layer"><span>背景与版式</span><span>已锁定</span></div>
+        <p class="hint creative-tip">拖动图层排序，或选中后指定放在哪一层下方。海报元素位置固定。</p>
+      </div>
+    </aside>
+    <aside id="creation-properties" class="creative-pane" aria-label="图层属性">
+      <section id="paint-options" hidden>
+        <div class="creative-heading"><span id="art-title"></span><button id="paint-cancel" class="ghost">取消</button><button id="paint-apply" class="primary">应用</button></div>
+        <div id="paint-target"></div>
+        <div id="paint-controls">
+          <label data-tools="shape crop">形状<select id="paint-shape"><option value="rect">矩形</option><option value="round">圆角</option><option value="ellipse">椭圆</option><option value="triangle">三角形</option><option value="star">五角星</option></select></label>
+          <label data-tools="brush fill pick shape">颜色<input type="color" id="paint-color" value="#eb533c"></label>
+          <div class="adjust-row" data-tools="brush erase"><label for="paint-size">笔宽</label><input type="range" id="paint-size" min="1" max="100" value="16"><button type="button" id="paint-size-output" title="恢复默认值" aria-label="重置笔宽">16</button></div>
+          <div class="adjust-row" data-tools="wand fill"><label for="paint-tolerance">容差</label><input type="range" id="paint-tolerance" min="0" max="150" value="30"><button type="button" id="paint-tolerance-output" title="恢复默认值" aria-label="重置容差">30</button></div>
+          <label data-tools="pen wand">蒙版<select id="paint-action"><option value="remove">隐藏选区</option><option value="keep">仅保留选区</option><option value="restore">恢复选区</option></select></label>
+          <div class="layer-actions" data-tools="pen"><button id="pen-back">退一点</button><button id="pen-end">闭合路径</button></div>
+          <button id="crop-all" data-tools="crop">按当前形状裁整张</button>
+          <p id="paint-tip" class="hint"></p>
+          <details id="mask-panel">
+            <summary>图层蒙版</summary>
+            <div class="layer-actions"><button id="invert-mask">反相</button><button id="clear-mask">移除蒙版</button></div>
+            <select id="mask-source" aria-label="从其他图层载入蒙版"></select>
+            <p class="hint">用其他创作图层的轮廓生成蒙版，不会随原图层变化。可反相或移除。</p>
+          </details>
+        </div>
+        <div class="layer-actions"><button id="paint-undo">撤销</button><button id="paint-redo">重做</button></div>
+      </section>
+      <div id="inspector">
+      <div id="no-selection">
+        <svg viewBox="0 0 32 32"><path stroke-dasharray="3 3" d="M26 14V4H4v22h10"/><path d="m15 14 14 6-6 2-2 7z"/></svg>
+        <strong>选择一个图层</strong>
+        <p class="hint">在图层列表中选择封面或文字，调整前后顺序。点击画布上的贴图可移动或缩放。</p>
+      </div>
+      <div id="native-settings" hidden>
+        <div class="creative-heading"><span id="native-title"></span><button id="native-done">完成</button></div>
+        <p class="hint">位置由主题决定。可在此调整顺序或显隐，修改内容请回到「编辑」。</p>
+        <button id="native-visible">隐藏此层</button>
+      </div>
+      <div id="layer-settings" hidden>
+        <div class="creative-heading"><span id="layer-title"></span><button type="button" id="deselect-layer" class="ghost">完成</button></div>
+        <div class="layer-actions">
+
+          <button type="button" id="layer-copy">复制</button><button type="button" id="layer-delete">删除</button>
+        </div>
+        <fieldset id="layer-fields">
+          <div id="text-properties">
+            <h3>文字</h3>
+            <textarea id="custom-text" rows="2" maxlength="120" aria-label="文字内容" placeholder="输入文字或表情"></textarea>
+            <div class="text-appearance">
+              <select id="layer-font" aria-label="字体"></select>
+            </div>
+            <div class="text-appearance">
+              <button type="button" id="layer-bold" aria-label="加粗">B</button>
+              <button type="button" id="layer-italic" aria-label="斜体"><i>I</i></button>
+              <button id="layer-picker" type="button" title="吸取屏幕颜色">吸色</button>
+              <input id="layer-color" aria-label="文字颜色" type="color">
+            </div>
+          </div>
+          <section class="transform-controls">
+            <h3>变换</h3>
+            <div class="adjust-row"><label for="layer-width">大小</label><input type="range" id="layer-width" min="2" max="100" step=".5"><button id="width-output" type="button" title="恢复默认值" aria-label="重置大小"></button></div>
+            <div class="adjust-row"><label for="layer-rotation">角度</label><input type="range" id="layer-rotation" min="-180" max="180" step="1"><button id="rotation-output" type="button" title="恢复默认值" aria-label="重置角度"></button></div>
+            <div class="adjust-row"><label for="layer-opacity">不透明度</label><input type="range" id="layer-opacity" min="0" max="100" step="1"><button id="opacity-output" type="button" title="恢复默认值" aria-label="重置透明度"></button></div>
+            <div class="layer-actions">
+              <button type="button" id="flip-x">水平翻转</button><button type="button" id="flip-y">垂直翻转</button><button type="button" id="center-layer">居中</button>
+            </div>
+          </section>
+          <details class="fx-panel"><summary>图层样式</summary>
+            <label>混合<select id="layer-blend"><option value="normal">正常</option><option value="multiply">正片叠底</option><option value="screen">滤色</option><option value="overlay">叠加</option><option value="soft-light">柔光</option></select></label>
+            <div class="adjust-row"><label for="layer-stroke">描边</label><input type="range" id="layer-stroke" min="0" max="5" step=".25"><button id="stroke-output" type="button" title="恢复默认值" aria-label="重置描边"></button></div>
+            <label>描边颜色<input id="stroke-color" type="color" value="#ffffff"></label>
+            <div class="adjust-row"><label for="layer-shadow">投影</label><input type="range" id="layer-shadow" min="0" max="100" step="1"><button id="shadow-output" type="button" title="恢复默认值" aria-label="重置投影"></button></div>
+          </details>
+          <details class="fx-panel" id="tone-panel"><summary>图片调整</summary>
+            <div class="adjust-row"><label for="layer-brightness">亮度</label><input type="range" id="layer-brightness" min="-100" max="100" step="1"><button id="brightness-output" type="button" title="恢复默认值" aria-label="重置亮度"></button></div>
+            <div class="adjust-row"><label for="layer-contrast">对比度</label><input type="range" id="layer-contrast" min="-100" max="100" step="1"><button id="contrast-output" type="button" title="恢复默认值" aria-label="重置对比度"></button></div>
+            <div class="adjust-row"><label for="layer-saturation">饱和度</label><input type="range" id="layer-saturation" min="-100" max="100" step="1"><button id="saturation-output" type="button" title="恢复默认值" aria-label="重置饱和度"></button></div>
+            <div class="adjust-row"><label for="layer-warmth">色温</label><input type="range" id="layer-warmth" min="-100" max="100" step="1"><button id="warmth-output" type="button" title="恢复默认值" aria-label="重置色温"></button></div>
+            <button id="reset-tone" class="ghost">全部归零</button>
+          </details>
+          <section class="scope-controls">
+          <h3><label for="custom-scope">应用页面</label></h3>
+          <select id="custom-scope"><option value="page">仅当前页</option><option value="all">所有页面</option><option value="front">仅封面 · 第 1 页</option><option value="inner">所有内页 · 第 2 页起</option><option value="custom">自选页面</option></select>
+          <div id="scope-pages" role="group" aria-label="自选页面"></div>
+          <p id="layer-note" class="hint" hidden></p>
+          </section>
+        </fieldset>
+      </div>
+      <div id="order-tools" hidden>
+        <h3>图层顺序</h3>
+        <div class="layer-actions"><button id="layer-up">上移</button><button id="layer-down">下移</button><button id="reset-order">还原顺序</button></div>
+        <select id="under-target" aria-label="放到指定图层下方"><option id="under-placeholder" value="">放到指定图层下方…</option></select>
+      </div>
+      </div>
+    </aside>
 
     <aside class="panel" aria-label="设计设置">
       <div class="panel__tabs" role="tablist" aria-label="设计设置">
@@ -255,19 +390,6 @@
             <input id="local-file" type="file" aria-label="导入本地主题" accept=".json,application/json">
             <p id="local-message" class="hint" role="status"></p>
           </details>
-          <div id="custom-design" class="custom-design">
-            <label for="custom-font">自定义字体</label>
-            <select id="custom-font"><option value="">主题默认</option><option value="serif">衬线 · Georgia</option><option value="sans">无衬线 · Arial</option><option value="mono">等宽 · ui-monospace</option></select>
-            <div class="color-pickers"><label>文字颜色<input id="custom-ink" type="color" value="#302d26"></label><label>强调颜色<input id="custom-accent" type="color" value="#b34f36"></label></div>
-            <label for="custom-image">添加装饰图片</label>
-            <input id="custom-image" type="file" accept="image/png,image/jpeg,image/webp">
-            <label for="custom-text">添加文字</label>
-            <div class="custom-text-add"><input id="custom-text" maxlength="80" placeholder="输入装饰文字"><button id="custom-text-add" type="button">添加</button></div>
-            <label for="custom-scope">新装饰应用范围</label>
-            <select id="custom-scope"><option value="all">所有页</option><option value="page">仅当前页</option></select>
-            <div id="custom-elements" class="custom-elements"></div>
-            <p class="hint">选中海报上的装饰后可拖动；使用控点调整大小和角度。页专属装饰按页码保留，页数变化时超出部分会隐藏。</p>
-          </div>
           <div id="filter-effects" class="filter-effects" hidden>
             <label>风格化滤镜</label>
             <p class="hint">通用效果，可应用到任何主题上，可多选</p>
@@ -325,7 +447,11 @@
         <section id="panel-export" class="panel-section" role="tabpanel" aria-labelledby="tab-export" hidden>
           <h3 class="group-label">图片</h3>
           <label for="export-format">图片格式</label>
-          <select id="export-format"><option value="png">PNG · 无损图片</option><option value="jpeg">JPG · 较小文件</option></select>
+          <select id="export-format"><option value="png">PNG · 无损图片</option><option value="jpeg">JPG · 较小文件</option><option value="psd">PSD · 分层文件</option></select>
+          <div id="psd-help" hidden>
+            <label class="psd-option"><input type="checkbox" id="psd-detail" checked>拆分封面和文字图层</label>
+            <p class="hint">文字为像素图层，改字请保留完整工程。拆分出现偏差时会合并主题底图。PSD 可包含隐藏图层，仅分享画面请用 PNG 或 JPG。</p>
+          </div>
           <label for="export-quality">分辨率</label>
           <select id="export-quality"><option value="1600">普通 · 长边 1600 px</option><option value="3200" selected>高清 · 长边 3200 px</option><option value="4800">超清 · 长边 4800 px</option></select>
           <label for="export-scope">导出范围</label>
@@ -398,6 +524,7 @@
     <header class="room-head">
       <nav class="workspace-switch" aria-label="工作模式">
         <button id="room-back" type="button">编辑</button>
+        <button id="room-create" type="button">创作</button>
         <button type="button" aria-current="page" disabled>互动</button>
       </nav>
       <div id="room-players" role="group" aria-label="播放器"></div>
@@ -436,6 +563,7 @@
       </section>
     </div>
   </main>
+
 
   <dialog id="motion-dialog" class="dialog" aria-labelledby="motion-title">
     <form method="dialog" class="dialog__head">
@@ -543,15 +671,17 @@
   <script src="layout.js?v=1.7.0"></script>
   <script src="issue.js?v=1.6.0"></script>
   <script src="chroma.js?v=themes-01"></script>
-  <script src="poster.js?v=1.7.0"></script>
-  <script src="view.js?v=themes-01"></script>
-  <script src="design.js?v=1.7.0"></script>
-  <script src="app.js?v=1.4.0"></script>
+  <script src="poster.js?v=1.8.0"></script>
+  <script src="view.js?v=1.8.0"></script>
+  <script src="drawing.js?v=1.8.0"></script>
+  <script src="creation.js?v=1.8.0"></script>
+  <script src="design.js?v=1.8.0"></script>
+  <script src="app.js?v=1.8.0"></script>
   <script src="themes/issues/studio/motion.js?v=1.5.0"></script>
   <script src="motion.js?v=1.6.0"></script>
-  <script src="export.js?v=1.7.1"></script>
+  <script src="export.js?v=1.8.0"></script>
   <script src="text-export.js?v=1.4.0"></script>
-  <script src="project.js?v=1.7.0"></script>
+  <script src="project.js?v=1.8.0"></script>
   <script src="manual.js"></script>
 </body>
 </html>
