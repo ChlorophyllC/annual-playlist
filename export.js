@@ -22,29 +22,43 @@
 
   async function prepareCovers(page, coverEdge, trigger) {
     const images = [...page.poster.querySelectorAll('img[data-cover]')];
-    const covers = new Map();
-    const urls = [...new Set(images.map(img => img.dataset.cover))];
-    let pending = urls;
+    const groups = new Map();
+    for (const img of images) {
+      const url = img.dataset.cover;
+      if (!groups.has(url)) groups.set(url, []);
+      groups.get(url).push(img);
+    }
+    let pending = [...groups.keys()];
     while (pending.length) {
       let next = 0, completed = 0;
       await Promise.all(Array.from({length: Math.min(4, pending.length)}, async () => {
         while (next < pending.length) {
           const url = pending[next++];
-          try { covers.set(url, await ChartAssets.cover(url, coverEdge)); }
+          try {
+            const data = await ChartAssets.cover(url, coverEdge);
+            // Embedded covers bypass the network decoder. Check the actual
+            // poster nodes here so failures also get the retry/skip dialog.
+            await Promise.all(groups.get(url).map(img => {
+              img.decoding = 'sync';
+              img.src = data;
+              return img.decode();
+            }));
+            groups.delete(url);
+          }
           catch { /* Keep failed entries pending until the user decides. */ }
           setBusy(trigger, `封面 ${++completed}/${pending.length}`);
         }
       }));
-      pending = pending.filter(url => !covers.has(url));
+      pending = [...groups.keys()];
       if (!pending.length) break;
-      const missing = images.filter(img => !covers.has(img.dataset.cover));
+      const missing = images.filter(img => groups.has(img.dataset.cover));
       const action = await askAboutCovers(page.page, missing);
       if (action === 'retry') continue;
       if (action !== 'skip') return null;
       for (const img of missing) img.remove();
-      return {covers, skipped: missing.length};
+      return {skipped: missing.length};
     }
-    return {covers, skipped: 0};
+    return {skipped: 0};
   }
 
   // Measure the export page itself, including its selected scale. A shadow
@@ -123,11 +137,16 @@
 
   async function paintLayer(ctx, root) {
     const canvas = ctx.canvas;
-    const markup = new XMLSerializer().serializeToString(root);
+    // Imported titles and credits may contain controls accepted by HTML
+    // but illegal in XML 1.0. Clean only the serialized copy, including
+    // tooltip attributes. Unicode mode leaves valid emoji pairs intact.
+    const markup = new XMLSerializer().serializeToString(root)
+      .replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\uD800-\uDFFF\uFFFE\uFFFF]/gu, '');
     const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${canvas.width}" height="${canvas.height}"><foreignObject width="100%" height="100%">${markup}</foreignObject></svg>`;
     const image = new Image();
     image.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
-    await image.decode();
+    try { await image.decode(); }
+    catch { throw new Error('整页排版无法转为图片，请尝试减少每页数量或降低分辨率'); }
     if (root.querySelector('img')) {
       await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
     }
@@ -169,16 +188,12 @@
   // Use the native renderer with exactly the stylesheet and container used by
   // the preview. Scale the HTML before rasterizing it. WebKit can clip the
   // foreignObject or paint it at 1x if only the outer SVG viewBox is scaled.
-  async function rasterize(poster, ratio, longEdge, format, covers, artwork, playback) {
+  async function rasterize(poster, ratio, longEdge, format, artwork, playback) {
     const images = [...poster.querySelectorAll('img[data-cover]')];
-    for (const img of poster.querySelectorAll('img')) {
+    const materials = [...poster.querySelectorAll('img:not([data-cover])')];
+    for (const img of materials) {
       img.decoding = 'sync';
-      if (img.hasAttribute('data-cover')) {
-        const data = covers.get(img.dataset.cover);
-        delete img.dataset.cover;
-        if (!data) throw new Error('封面未加载完成，请重试');
-        img.src = data;
-      } else if (!img.src.startsWith('data:')) {
+      if (!img.src.startsWith('data:')) {
         const url = new URL(img.src);
         if (url.origin !== location.origin) throw new Error('主题素材需要来自本站');
         if (!artwork.has(img.src)) {
@@ -189,7 +204,16 @@
         img.src = artwork.get(img.src);
       }
     }
-    await Promise.all([...poster.querySelectorAll('img')].map(img => img.decode()));
+    await Promise.all(materials.map(async img => {
+      try { await img.decode(); }
+      catch {
+        if (img.matches('.poster-wallpaper')) throw new Error('背景图片无法读取，请移除或重新上传背景图片');
+        if (img.hasAttribute('data-custom-id')) throw new Error('装饰图片「' + img.alt + '」无法读取，请移除或重新上传');
+        if (img.matches('.issue-brand img')) throw new Error('刊标图片无法读取，请恢复默认刊标或重新上传');
+        throw new Error('主题素材无法读取，请刷新页面后重试');
+      }
+    }));
+    for (const img of images) delete img.dataset.cover;
     const wallpaper = poster.querySelector('.poster-wallpaper');
     wallpaper?.remove();
     const {width, height} = posterSize(ratio);
@@ -357,7 +381,7 @@
         skipped += prepared.skipped;
         const progress = `第 ${index + 1} / ${snapshots.length} 页`;
         setBusy(trigger, progress + '…');
-        const blob = await rasterize(page.poster, ratio, longEdge, format, prepared.covers, artwork, playback);
+        const blob = await rasterize(page.poster, ratio, longEdge, format, artwork, playback);
         if (previewOnly) return;
         page.poster = null;
         files.push({name: motion ? `${safeTitle}-封面.${IssueMotion.extension}` : `${safeTitle}-${String(page.page).padStart(2, '0')}.${format === 'jpeg' ? 'jpg' : 'png'}`, blob});

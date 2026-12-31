@@ -80,3 +80,39 @@ with sync_playwright() as pw:
         page.wait_for_selector('#export-button:enabled')
         assert len(downloads)==1 and page.locator('#export-downloads a').count()==0
         print('PASS',engine,'bad image, timeout, fallback, retry, deduplication, saved pixels, cancel',flush=True)
+
+        # A valid HTML preview may contain control characters that break the
+        # exported XML, even in hidden title attributes. Keep the draft intact.
+        page.evaluate(r"""async () => {
+          const state = getProjectState();
+          Object.assign(state.design, {theme:'chroma', chartType:'albums', infoMode:'list', perPage:'all'});
+          const canvas = document.createElement('canvas');
+          canvas.width = canvas.height = 16;
+          const cover = canvas.toDataURL();
+          state.playlist.items = Array.from({length:36}, (_,i) => ({
+            id:i+1, matched:true, name:'Song '+i, artists:[{name:'A & B'}],
+            album:{id:100+i,name:i===4?'专辑\u000b🎧':'Album '+i,cover}
+          }));
+          await loadProjectState(state);
+        }""")
+        page.wait_for_function("!CoverColors.busy")
+        with page.expect_download() as saved:
+            page.click('#export-button')
+        assert Image.open(saved.value.path()).size == (1200,1600)
+        assert page.evaluate('getProjectState().playlist.items[4].album.name') == '专辑\x0b🎧'
+
+        # Embedded data URLs do not pass through the network retry path.
+        page.evaluate("""async () => {
+          const state = getProjectState();
+          state.playlist.items[2].album.cover='data:image/jpeg;base64,Zm9v';
+          state.design.chromaSort='original';
+          await loadProjectState(state);
+        }""")
+        page.wait_for_function("!CoverColors.busy")
+        page.click('#export-button')
+        page.wait_for_selector('#cover-warning[open]')
+        assert page.locator('#cover-warning-items li').all_text_contents() == ['3. Album 2']
+        page.click('#cover-warning button[value=cancel]')
+        page.wait_for_selector('#export-button:enabled')
+        assert len(downloads) == 2
+        print('PASS', engine, '36-album XML export, preserved text, invalid embedded cover warning', flush=True)
